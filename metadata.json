@@ -1,0 +1,6 @@
+{
+  "name": "WOBBLE BASE",
+  "description": "Mobile-first, offline-capable Grade 9 interactive DNA structure, replication, and mutation lab with 3D WebGL models, Codon Chart, and Lab Notebook.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

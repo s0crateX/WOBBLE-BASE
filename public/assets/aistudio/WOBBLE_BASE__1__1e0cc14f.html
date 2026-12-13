@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WOBBLE BASE</title>
+<style>
+:root{--pink:#ff4fa3;--pinkD:#e0237f;--yellow:#ffd23f;--blue:#2fa8ff;--blueD:#1380d6;--mint:#3ddc97;--ink:#2b2350;--mute:#645c8a;--A:#2fa8ff;--T:#ffd23f;--C:#ff4fa3;--G:#3ddc97;--ok:#0f8f55;--bad:#d4235f}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#fff;color:var(--ink);font-family:"Arial Rounded MT Bold","Trebuchet MS","Segoe UI",Verdana,sans-serif;min-height:100vh;line-height:1.5;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:4px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 16px 110px;position:relative;z-index:1}
+h2{margin:0 0 .4em}
+.sub{color:var(--mute);max-width:60ch}
+.bt{margin:.1em 0 .1em;line-height:1;display:flex;flex-wrap:wrap;gap:0 .45em}
+.bt .w{display:flex}
+.bt span{display:inline-block;font-size:clamp(2.6rem,11vw,5.2rem);font-weight:900;color:var(--c);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);animation:wob 2.2s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes wob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+.bases span{display:inline-block;width:2.2rem;height:2.2rem;line-height:2.2rem;text-align:center;border-radius:50%;color:var(--ink);font-weight:800;margin-right:6px;border:3px solid var(--ink);animation:wob 2s ease-in-out infinite}
+.bar{height:16px;background:#f1ecff;border:3px solid var(--ink);border-radius:12px;overflow:hidden;margin:18px 0 22px;max-width:420px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--yellow),var(--blue));width:0;transition:width .6s}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
+.s{background:#fff;border:3px solid var(--ink);border-radius:22px;padding:16px;text-align:left;position:relative;min-height:150px;display:flex;flex-direction:column;gap:4px;box-shadow:0 7px 0 var(--c);transition:transform .15s,box-shadow .15s}
+.s b{font-size:1.1rem}.s small{color:var(--mute)}
+.s .n{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:var(--ink);background:var(--c);border:3px solid var(--ink)}
+.s:not([disabled]):hover,.s:not([disabled]):focus-visible{transform:translateY(-5px) rotate(-1deg);box-shadow:0 12px 0 var(--c)}
+.s[disabled]{background:#f3f1f8;cursor:not-allowed;box-shadow:0 7px 0 #d9d4ea;color:#8b86a5}
+.s .tag{margin-top:auto;font-size:.85rem;font-weight:800}
+.s.done .tag{color:var(--ok)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.btn{background:var(--pinkD);color:#fff;border:3px solid var(--ink);border-radius:30px;padding:10px 20px;font-weight:900;box-shadow:0 5px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.btn:not([disabled]):hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--ink)}
+.btn:not([disabled]):active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn.ghost{background:#fff;color:var(--ink)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.panel{background:#fff8fc;border:3px solid var(--ink);border-radius:24px;padding:18px;margin:14px 0;box-shadow:0 7px 0 var(--yellow)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.steps span{padding:6px 14px;border-radius:20px;background:#f1ecff;color:var(--mute);font-weight:800;font-size:.9rem;border:2px solid transparent}
+.steps span.on{background:var(--yellow);color:var(--ink);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}
+@media(max-width:720px){.two{grid-template-columns:1fr}}
+canvas,svg.lad{width:100%;height:auto;background:linear-gradient(#eaf6ff,#fff0f8);border:3px solid var(--ink);border-radius:20px;display:block;touch-action:pan-y;cursor:grab}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.chip{background:#fff;border:3px solid var(--ink);border-radius:20px;padding:8px 14px;font-weight:800;transition:transform .1s}
+.chip:hover{transform:translateY(-2px)}
+.chip.used{opacity:.35;pointer-events:none}
+.chip.big{background:var(--yellow);padding:10px 18px}
+.msg{min-height:1.6em;font-weight:800}
+.ok{color:var(--ok)}.no{color:var(--bad)}
+.q{border-top:3px dotted #d8cdf5;padding:14px 0}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;margin:7px 0;transition:transform .1s}
+.opt:hover{transform:translateX(4px);background:#eef8ff}
+.opt.good{border-color:var(--ok);background:#dcf8ea}.opt.bad{border-color:var(--bad);background:#ffe3ee}
+.fb{font-size:.95rem;color:var(--mute);margin-top:4px}
+.pill{display:inline-block;border:2px solid var(--ink);border-radius:12px;padding:2px 10px;margin:2px;font-weight:800;color:var(--ink)}
+.nickin{font:inherit;font-size:1.2rem;border:3px solid var(--ink);border-radius:16px;padding:12px 16px;width:100%;max-width:380px;margin:6px 0;color:var(--ink)}
+.hide{display:none!important}
+#tp{position:fixed;right:12px;bottom:12px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:12px;z-index:9;max-width:290px;font-size:.9rem}
+.info{background:#fff;border:3px solid var(--pink);border-radius:18px;padding:12px 14px;margin:10px 0;min-height:96px}
+.info b{font-size:1.15rem;color:var(--pinkD)}
+.reveal{animation:pop .45s ease}
+@keyframes pop{0%{transform:scale(.85);opacity:0}60%{transform:scale(1.05)}100%{transform:none;opacity:1}}
+.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:10px 0}
+.card{background:#fff;border:3px solid var(--ink);border-radius:20px;padding:12px;text-align:center;box-shadow:0 5px 0 var(--blue);transition:transform .15s}
+.card .em{display:block;font-size:2.2rem}
+.card:hover{transform:translateY(-4px) rotate(-2deg)}
+.card.sel{outline:4px solid var(--pink);outline-offset:3px;background:#fff3a8;animation:pop .4s}
+.strand{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.bb{width:2.6rem;height:2.6rem;line-height:2.4rem;text-align:center;border-radius:50%;border:3px solid var(--ink);font-weight:900;color:var(--ink);animation:pop .35s}
+.bb.empty{background:#fff;border-style:dashed;color:var(--mute)}
+.bb.next{border-style:solid;border-color:var(--pink);box-shadow:0 0 0 5px #ffc2e0;animation:wob 1s infinite}
+.case{background:#fff;border:3px solid var(--blue);border-radius:16px;padding:14px;font-weight:800;font-size:1.05rem;margin:8px 0}
+.bub{position:fixed;bottom:-90px;border-radius:50%;opacity:.28;z-index:0;pointer-events:none;animation:rise linear infinite}
+@keyframes rise{to{transform:translateY(-120vh) translateX(30px)}}
+.cf{position:fixed;top:-12px;width:10px;height:14px;z-index:20;pointer-events:none;border-radius:3px;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
+#wob{position:fixed;left:8px;bottom:6px;z-index:6;pointer-events:none}
+#wsay{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:4px 10px;font-weight:800;margin-bottom:4px;display:inline-block}
+#wob svg{display:block;animation:bob 2.4s ease-in-out infinite}
+#wob.jump svg{animation:jump .5s}
+.eye{animation:blink 4s infinite;transform-origin:center;transform-box:fill-box}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes jump{40%{transform:translateY(-26px) scale(1.1)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- WELCOME -->
+<section id="welcome" class="hide">
+  <div class="panel reveal" style="max-width:580px;margin:40px auto">
+    <h2>Welcome to WOBBLE BASE!</h2>
+    <p class="sub">Choose a nickname or group name. Please do not use your full real name. It stays on this device only.</p>
+    <label for="nick"><b>Your nickname</b></label><br>
+    <input id="nick" class="nickin" maxlength="20" autocomplete="off" placeholder="e.g. Bouncy Base">
+    <p class="msg" id="nickmsg"></p>
+    <button class="btn ghost" id="nickRand">Surprise me!</button> <button class="btn" id="nickGo">Let's go!</button>
+  </div>
+</section>
+
+<!-- HUB -->
+<section id="hub">
+  <div class="bases" aria-hidden="true"><span style="background:var(--A)">A</span><span style="background:var(--T)">T</span><span style="background:var(--C)">C</span><span style="background:var(--G)">G</span></div>
+  <h1 class="bt" id="bt" aria-label="Wobble Base"></h1>
+  <p class="sub">Eight playful simulations on DNA replication and mutation. Finish each session to unlock the next one.</p>
+  <p class="sub" style="font-weight:800;font-size:1.15rem;margin:10px 0 0"><span id="hi"></span> <button class="btn ghost" id="chg" style="padding:3px 14px;box-shadow:0 3px 0 var(--ink);margin-left:8px;font-size:.85rem">Change nickname</button></p>
+  <div class="bar" role="progressbar" aria-label="Progress"><i id="pbar"></i></div>
+  <div class="grid" id="grid"></div>
+  <p class="sub" style="margin-top:28px;font-size:.85rem">Quizzes are for practice only. No scores are collected or sent anywhere.</p>
+</section>
+
+<!-- SESSION 1 -->
+<section id="s1" class="hide">
+  <div class="top"><button class="btn ghost" onclick="goHub()">Back to sessions</button><b>Session 1: Anatomy of DNA</b></div>
+  <p class="sub">Competency: Use models and labeled diagrams to represent the double helix structure of DNA.</p>
+  <div class="steps" id="stepbar"><span class="on">1 Explore</span><span>2 Label</span><span>3 Check</span></div>
+
+  <div class="panel" id="st1">
+    <h2>Step 1: Explore the double helix</h2>
+    <div class="two">
+      <canvas id="cv" width="420" height="480" aria-label="Rotating model of the DNA double helix"></canvas>
+      <div>
+        <p>DNA looks like a twisted ladder called a <b>double helix</b>. Two strands wind around each other.</p>
+        <p><span class="pill" style="background:var(--A)">A pairs with T</span><span class="pill" style="background:var(--C)">C pairs with G</span></p>
+        <div id="info" class="info"><b>Tap a part of the model</b><br>Drag the helix to spin it. Purple balls are sugars, orange balls are phosphates, colored bars are bases, and the white dots are hydrogen bonds.</div>
+        <div class="chips" id="voice"><button class="btn ghost" id="say">Listen</button><button class="btn ghost" id="narr" aria-pressed="true">Narration: On</button></div>
+        <label>Spin speed<br><input type="range" id="spd" min="0" max="3" step="0.1" value="1" style="width:100%"></label>
+        <p class="msg" id="seen">Discovered 0 of 4 parts</p>
+        <button class="btn ghost" id="pp">Pause</button>
+        <button class="btn" id="to2" disabled>Tap all 4 parts to continue</button>
+        </div>
+    </div>
+  </div>
+
+  <div class="panel hide" id="st2">
+    <h2>Step 2: Label the model</h2>
+    <p class="sub">The helix is untwisted into a ladder. Tap a number on the ladder, then tap the part name that matches.</p>
+    <div class="two">
+      <svg class="lad" viewBox="0 0 400 440" id="lad" role="img" aria-label="Untwisted DNA ladder with four numbered parts"></svg>
+      <div>
+        <p class="msg" id="lmsg">Tap a number to begin.</p>
+        <div class="chips" id="chips"></div>
+        <p class="fb" id="lhint"></p>
+        <button class="btn hide" id="to3">Next: check your understanding</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel hide" id="st3">
+    <h2>Step 3: Check your understanding</h2>
+    <p class="sub">Practice only. Retry as many times as you like. Answer every item correctly to finish the session.</p>
+    <div id="quiz"></div>
+    <p class="msg" id="qmsg"></p>
+    <button class="btn" id="fin" disabled>Finish Session 1</button>
+  </div>
+
+  <div class="panel hide reveal" id="done">
+    <h2>Session 1 complete!</h2>
+    <p id="stars" style="font-size:1.6rem;margin:0"></p>
+    <p>You can now describe the parts of the DNA double helix. Session 2 is unlocked.</p>
+    <p class="fb"><b>Think about it:</b> Why do you think DNA is shaped like a twisted ladder instead of a flat one?</p>
+    <button class="btn" onclick="goHub()">Back to sessions</button>
+  </div>
+</section>
+
+<section id="gen" class="hide">
+  <div class="top"><button class="btn ghost" onclick="goHub()">Back to sessions</button><b id="gT"></b></div>
+  <p class="sub" id="gO"></p>
+  <div class="steps" id="gbar"><span class="on">1 Learn</span><span>2 Play</span><span>3 Check</span></div>
+  <div class="panel" id="g1"><h2>Step 1: Learn</h2><p class="sub">Tap each card to discover it.</p>
+    <div class="cards" id="gcards"></div><div id="ginfo" class="info"></div>
+    <p class="msg" id="gseen"></p>
+    <button class="btn ghost" id="gnarr">Narration: On</button> <button class="btn" id="g1n" disabled>Tap all cards to continue</button></div>
+  <div class="panel hide" id="g2"><h2 id="gattl"></h2><div id="gact"></div><button class="btn hide" id="g2n">Next: check your understanding</button></div>
+  <div class="panel hide" id="g3"><h2>Step 3: Check your understanding</h2><p class="sub">Practice only. Retry as many times as you like. Answer every item correctly to finish.</p><div id="gquiz"></div><p class="msg" id="gqm"></p><button class="btn" id="gfin" disabled>Finish session</button></div>
+  <div class="panel hide reveal" id="gdone"><h2>Session complete!</h2><p style="font-size:1.6rem;margin:0">★★★★★</p><p id="gdt"></p><button class="btn" onclick="goHub()">Back to sessions</button></div>
+</section>
+</div>
+
+<div id="wob" aria-hidden="true"><div id="wsay" class="hide"></div><svg viewBox="0 0 100 100" width="76" height="76"><path d="M50 8C75 8 92 28 90 54 88 78 70 92 50 92 28 92 10 78 10 54 8 28 25 8 50 8Z" fill="#ffd23f" stroke="#2b2350" stroke-width="4"/><ellipse class="eye" cx="36" cy="46" rx="6" ry="8" fill="#2b2350"/><ellipse class="eye" cx="64" cy="46" rx="6" ry="8" fill="#2b2350"/><path d="M38 64Q50 76 62 64" fill="none" stroke="#2b2350" stroke-width="4" stroke-linecap="round"/><circle cx="25" cy="60" r="6" fill="#ff4fa3" opacity=".6"/><circle cx="75" cy="60" r="6" fill="#ff4fa3" opacity=".6"/></svg></div>
+<!-- Teacher panel: Ctrl+Shift+T -->
+<div id="tp" class="hide">
+  <b>Teacher panel</b>
+  <p style="margin:6px 0">Unlock or reset sessions for this device.</p>
+  <button class="btn" onclick="unlockAll()">Unlock all</button>
+  <button class="btn ghost" onclick="resetAll()">Reset</button>
+  <p class="fb" style="margin-bottom:0">Close: Ctrl+Shift+T</p>
+</div>
+
+<script>
+var SESS=[
+ ["Anatomy of DNA","Double helix model","#ff4fa3"],
+ ["Build-a-DNA","Double helix model","#ff4fa3"],
+ ["Zoom-In Journey","DNA, genes, chromosomes","#2fa8ff"],
+ ["Replication Lab","DNA, genes, chromosomes","#2fa8ff"],
+ ["Mutation Lab","Mutations as changes","#ffd23f"],
+ ["Mutagen Detective","Mutations as changes","#ffd23f"],
+ ["Case Files","Effects of mutations","#ff4fa3"],
+ ["Outcomes Challenge","Effects of mutations","#2fa8ff"]
+];
+var nick="",done=0;
+try{nick=localStorage.getItem("dnaLabNick")||""}catch(e){}
+function pkey(){return "dnaLabDone:"+nick.toLowerCase()}
+function loadDone(){done=0;try{done=parseInt(localStorage.getItem(pkey())||"0")||0}catch(e){}}
+function save(){try{localStorage.setItem(pkey(),done)}catch(e){}}
+function $(i){return document.getElementById(i)}
+function show(id){stopSay();["welcome","hub","s1","gen"].forEach(function(x){$(x).classList.toggle("hide",x!==id)});window.scrollTo(0,0);if(id!=="s1")running=false}
+
+function renderHub(){
+  var g=$("grid");g.innerHTML="";
+  SESS.forEach(function(s,i){
+    var b=document.createElement("button");
+    var locked=i>done,fin=i<done;
+    b.className="s"+(fin?" done":"");b.style.setProperty("--c",s[2]);b.disabled=locked;
+    b.innerHTML='<span class="n">'+(i+1)+'</span><b>'+s[0]+'</b><small>'+s[1]+'</small><span class="tag">'+(locked?"Locked: finish Session "+i:fin?"Completed":"Ready")+'</span>';
+    b.onclick=function(){openSession(i)};g.appendChild(b);
+  });
+  $("hi").textContent="Hi, "+nick+"!";
+  $("pbar").style.width=(done/8*100)+"%";
+}
+function openSession(i){
+  if(i>done)return;
+  if(i===0){resetS1();show("s1");running=true;loop()}
+  else openGen(i);
+}
+function goHub(){renderHub();show("hub")}
+function unlockAll(){done=8;save();renderHub()}
+function resetAll(){done=0;save();renderHub()}
+document.addEventListener("keydown",function(e){if(e.ctrlKey&&e.shiftKey&&(e.key==="T"||e.key==="t")){e.preventDefault();$("tp").classList.toggle("hide")}});
+
+/* ---------- Step 1: rotating helix ---------- */
+var cv=$("cv"),cx=cv.getContext("2d"),t=0,paused=false,running=false,N=16;
+var COL={A:"#2fa8ff",T:"#ffd23f",C:"#ff4fa3",G:"#3ddc97"};
+var SEQ=["A","T","C","G","G","C","T","A","A","T","G","C","C","G","T","A"],PAIR={A:"T",T:"A",C:"G",G:"C"};
+var hits=[],found={},selKind=null,selCh=null,dragX=null,dragMoved=false;
+var BN={A:"Adenine",T:"Thymine",C:"Cytosine",G:"Guanine"};
+var PINFO={
+ phosphate:{n:"Phosphate group",d:"Links one sugar to the next. Sugar and phosphate alternate to form the backbone of each strand."},
+ sugar:{n:"Deoxyribose sugar",d:"A five-carbon sugar that connects the phosphate to the nitrogenous base."},
+ hbond:{n:"Hydrogen bonds",d:"Weak bonds that hold the two bases of a pair together, like the rungs of a ladder."}
+};
+/* ---------- Narration (browser text-to-speech, works offline if the device has a voice) ---------- */
+var TTS=("speechSynthesis" in window)&&("SpeechSynthesisUtterance" in window),narrOn=true,lastSay="Tap a part of the model to learn what it is.";
+function speak(txt){
+  if(!TTS)return;
+  speechSynthesis.cancel();
+  var u=new SpeechSynthesisUtterance(txt);u.lang="en-US";u.rate=0.95;speechSynthesis.speak(u);
+}
+function stopSay(){if(TTS)speechSynthesis.cancel()}
+if(!TTS)$("voice").classList.add("hide");
+$("say").onclick=function(){speak(lastSay)};
+$("narr").onclick=function(){
+  narrOn=!narrOn;this.textContent="Narration: "+(narrOn?"On":"Off");this.setAttribute("aria-pressed",narrOn);
+  if(!narrOn)stopSay();
+};
+
+function sph(x,y,r,c1,c2,al){var g=cx.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);g.addColorStop(0,c1);g.addColorStop(1,c2);cx.globalAlpha=al;cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();cx.globalAlpha=1;cx.lineWidth=2;cx.strokeStyle="#2b2350";cx.stroke()}
+function ring(x,y,r){cx.beginPath();cx.arc(x,y,r+5,0,7);cx.lineWidth=4;cx.strokeStyle="#2b2350";cx.shadowColor="#ff4fa3";cx.shadowBlur=16;cx.stroke();cx.shadowBlur=0}
+function frame(){
+  var W=cv.width,H=cv.height,R=92,gap=(H-72)/(N-1),mx=W/2;cx.clearRect(0,0,W,H);hits=[];
+  var pts=[];
+  for(var i=0;i<N;i++){var a=t+i*0.55;pts.push({i:i,y:36+i*gap,a:a,c:Math.cos(a),z:Math.sin(a)})}
+  pts.sort(function(a,b){return a.z-b.z});
+  pts.forEach(function(p){
+    var b=SEQ[p.i],bb=PAIR[b],x1=mx+R*p.c*(1+0.2*p.z),x2=mx-R*p.c*(1-0.2*p.z);
+    cx.lineCap="round";
+    [[b,x1,mx],[bb,mx,x2]].forEach(function(q){
+      if(selKind==="base"&&selCh===q[0]){cx.lineWidth=19;cx.strokeStyle="#2b2350";cx.shadowColor="#ff4fa3";cx.shadowBlur=14;cx.beginPath();cx.moveTo(q[1],p.y);cx.lineTo(q[2],p.y);cx.stroke();cx.shadowBlur=0}
+      cx.lineWidth=11;cx.strokeStyle=COL[q[0]];cx.beginPath();cx.moveTo(q[1],p.y);cx.lineTo(q[2],p.y);cx.stroke();
+    });
+    hits.push({k:"base",ch:b,x1:x1,x2:mx,y:p.y});hits.push({k:"base",ch:bb,x1:mx,x2:x2,y:p.y});
+    cx.fillStyle="#fff";cx.strokeStyle="#2b2350";cx.lineWidth=2;cx.beginPath();cx.arc(mx,p.y,5,0,7);cx.fill();cx.stroke();
+    if(selKind==="hbond")ring(mx,p.y,5);
+    hits.push({k:"hbond",x:mx,y:p.y,r:11});
+    (p.z>0?[-1,1]:[1,-1]).forEach(function(q){
+      var zs=q*p.z,xs=mx+q*R*p.c*(1+0.2*zs),ap=p.a+0.28,zp=q*Math.sin(ap),xp=mx+q*R*Math.cos(ap)*(1+0.2*zp),yp=p.y+gap/2;
+      cx.strokeStyle="#8a6bff";cx.lineWidth=4;cx.beginPath();cx.moveTo(xs,p.y);cx.lineTo(xp,yp);cx.stroke();
+      var rs=10*(1+0.25*zs);sph(xs,p.y,rs,"#d9ccff","#7a55f0",0.75+0.25*(zs+1)/2);
+      if(selKind==="sugar")ring(xs,p.y,rs);
+      hits.push({k:"sugar",x:xs,y:p.y,r:14});
+      var rp=6.5*(1+0.25*zp);sph(xp,yp,rp,"#ffe29a","#ff9f1c",0.75+0.25*(zp+1)/2);
+      if(selKind==="phosphate")ring(xp,yp,rp);
+      hits.push({k:"phosphate",x:xp,y:yp,r:12});
+    });
+  });
+}
+function loop(){
+  if(!running)return;
+  if(!paused){t+=0.02*parseFloat($("spd").value)}
+  frame();requestAnimationFrame(loop);
+}
+function setPP(){$("pp").textContent=paused?"Play":"Pause"}
+$("pp").onclick=function(){paused=!paused;setPP()};
+cv.onpointerdown=function(e){dragX=e.clientX;dragMoved=false};
+cv.onpointermove=function(e){if(dragX!==null&&e.buttons){var dx=e.clientX-dragX;if(Math.abs(dx)>3){dragMoved=true;t+=dx*0.012;dragX=e.clientX}}};
+cv.onpointerup=cv.onpointerleave=function(){dragX=null};
+cv.onclick=function(e){
+  if(dragMoved){dragMoved=false;return}
+  var rc=cv.getBoundingClientRect(),px=(e.clientX-rc.left)*cv.width/rc.width,py=(e.clientY-rc.top)*cv.height/rc.height,hit=null;
+  for(var i=hits.length-1;i>=0;i--){
+    var h=hits[i],ok;
+    if(h.k==="base"){ok=px>=Math.min(h.x1,h.x2)&&px<=Math.max(h.x1,h.x2)&&Math.abs(py-h.y)<=10}
+    else ok=Math.hypot(px-h.x,py-h.y)<=h.r;
+    if(ok){hit=h;break}
+  }
+  if(hit)showInfo(hit);
+};
+function showInfo(h){
+  var n,d,key=h.k;selKind=h.k;selCh=h.ch;wob("Nice tap!");
+  if(key==="base"){n=BN[h.ch]+" ("+h.ch+") - Nitrogenous base";d=BN[h.ch]+" always pairs with "+BN[PAIR[h.ch]]+" ("+PAIR[h.ch]+"). The order of bases along the strand is the genetic code."}
+  else{n=PINFO[key].n;d=PINFO[key].d}
+  var box=$("info");box.innerHTML="<b>"+n+"</b><br>"+d;
+  box.classList.remove("reveal");void box.offsetWidth;box.classList.add("reveal");
+  lastSay=(n.replace(" - ",", ")+". "+d);if(narrOn)speak(lastSay);
+  paused=true;setPP();
+  found[key]=true;var c=Object.keys(found).length;
+  $("seen").textContent="Discovered "+c+" of 4 parts";
+  if(c>=4){$("to2").disabled=false;$("to2").textContent="Next: label the parts"}
+}
+if(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches){paused=true}
+
+/* ---------- Step 2: labeling ---------- */
+var PARTS=[
+ {n:1,name:"Phosphate group",x:70,y:60,hint:"Phosphate and sugar alternate to form the backbone of each strand."},
+ {n:2,name:"Deoxyribose sugar",x:70,y:150,hint:"The five-carbon sugar links the phosphate to the base."},
+ {n:3,name:"Nitrogenous base",x:150,y:250,hint:"The bases A, T, C, and G carry the genetic code."},
+ {n:4,name:"Hydrogen bonds",x:200,y:250,hint:"Weak bonds hold the two bases of each pair together."}
+];
+var selNum=null,matched={};
+function drawLadder(){
+  var s='';
+  s+='<line x1="70" y1="20" x2="70" y2="420" stroke="#8a6bff" stroke-width="10" stroke-linecap="round"/><line x1="330" y1="20" x2="330" y2="420" stroke="#8a6bff" stroke-width="10" stroke-linecap="round"/>';
+  var pairs=[["A","T"],["C","G"],["G","C"],["T","A"]];
+  pairs.forEach(function(p,i){
+    var y=70+i*100;
+    s+='<rect x="76" y="'+(y-9)+'" width="118" height="18" rx="9" fill="'+COL[p[0]]+'"/><rect x="206" y="'+(y-9)+'" width="118" height="18" rx="9" fill="'+COL[p[1]]+'"/>';
+    s+='<text x="135" y="'+(y+5)+'" fill="#2b2350" font-weight="800" font-size="14" text-anchor="middle">'+p[0]+'</text><text x="265" y="'+(y+5)+'" fill="#2b2350" font-weight="800" font-size="14" text-anchor="middle">'+p[1]+'</text>';
+    s+='<line x1="196" y1="'+(y-4)+'" x2="204" y2="'+(y-4)+'" stroke="#2b2350" stroke-width="2"/><line x1="196" y1="'+(y+4)+'" x2="204" y2="'+(y+4)+'" stroke="#2b2350" stroke-width="2"/>';
+  });
+  for(var k=0;k<4;k++){s+='<circle cx="70" cy="'+(40+k*100)+'" r="14" fill="#7a62d6"/><circle cx="330" cy="'+(40+k*100)+'" r="14" fill="#7a62d6"/>'}
+  // hotspots
+  var spots=[{n:1,x:70,y:40},{n:2,x:70,y:110},{n:3,x:135,y:170},{n:4,x:200,y:70}];
+  spots.forEach(function(p){
+    var m=matched[p.n];
+    s+='<g class="hs" data-n="'+p.n+'" style="cursor:pointer" tabindex="0" role="button" aria-label="Part '+p.n+'">';
+    s+='<circle cx="'+(p.n===1||p.n===2?p.x-48:p.x)+'" cy="'+(p.n===1||p.n===2?p.y:p.y-34)+'" r="17" fill="'+(m?"#48e08a":(selNum===p.n?"#ffd166":"#ffffff"))+'" stroke="#2b2350" stroke-width="2"/>';
+    s+='<text x="'+(p.n===1||p.n===2?p.x-48:p.x)+'" y="'+((p.n===1||p.n===2?p.y:p.y-34)+6)+'" text-anchor="middle" font-weight="800" fill="#2b2350" font-size="16">'+(m?"✓":p.n)+'</text>';
+    s+='<line x1="'+(p.n===1||p.n===2?p.x-31:p.x)+'" y1="'+(p.n===1||p.n===2?p.y:p.y-17)+'" x2="'+(p.n===1||p.n===2?p.x-12:p.x)+'" y2="'+(p.n===1||p.n===2?p.y:p.y-6)+'" stroke="#2b2350" stroke-width="2"/></g>';
+  });
+  $("lad").innerHTML=s;
+  document.querySelectorAll(".hs").forEach(function(g){
+    var f=function(){var n=+g.getAttribute("data-n");if(matched[n])return;selNum=n;$("lmsg").className="msg";$("lmsg").textContent="Part "+n+" selected. Which name matches it?";drawLadder()};
+    g.onclick=f;g.onkeydown=function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}};
+  });
+}
+function drawChips(){
+  var c=$("chips");c.innerHTML="";
+  PARTS.slice().sort(function(a,b){return a.name<b.name?-1:1}).forEach(function(p){
+    var b=document.createElement("button");b.className="chip"+(isUsed(p.n)?" used":"");b.textContent=p.name;
+    b.onclick=function(){
+      if(!selNum){$("lmsg").className="msg no";$("lmsg").textContent="Tap a number on the ladder first.";return}
+      if(selNum===p.n){matched[p.n]=true;$("lmsg").className="msg ok";$("lmsg").textContent="Correct! "+p.name+".";$("lhint").textContent=p.hint;selNum=null;
+        drawLadder();drawChips();
+        if(Object.keys(matched).length===4){$("lmsg").textContent="All parts labeled. Great work!";$("to3").classList.remove("hide")}
+      }else{$("lmsg").className="msg no";$("lmsg").textContent="Not quite. Look at where part "+selNum+" sits and try again."}
+    };c.appendChild(b);
+  });
+}
+function isUsed(n){return !!matched[n]}
+
+/* ---------- Step 3: quiz ---------- */
+var QZ=[
+ {q:"What is the shape of the DNA molecule?",o:["Single straight chain","Double helix","Flat sheet","Circle with no strands"],a:1,h:"Think of a twisted ladder.",e:"DNA has two strands twisted around each other: a double helix."},
+ {q:"Which parts make up the backbone of each DNA strand?",o:["Bases and hydrogen bonds","Sugar and phosphate","Proteins and fats","Only sugar"],a:1,h:"Two parts alternate along each strand, like links in a chain.",e:"Sugar and phosphate alternate to form the backbone."},
+ {q:"Adenine (A) always pairs with which base?",o:["Cytosine (C)","Guanine (G)","Thymine (T)","Adenine (A)"],a:2,h:"Look back at the pairing rule in Step 1.",e:"A pairs with T, and C pairs with G."},
+ {q:"What holds the two bases in a pair together?",o:["Phosphate groups","Hydrogen bonds","Sugar rings","Water"],a:1,h:"They are the white dots in the middle of each rung.",e:"Weak hydrogen bonds connect the paired bases like rungs of a ladder."},
+ {q:"One strand reads A-T-C-G. What is the matching strand?",o:["T-A-G-C","A-T-C-G","C-G-A-T","T-A-C-G"],a:0,h:"Match one letter at a time: A with T, C with G.",e:"A-T, T-A, C-G, G-C gives T-A-G-C."}
+];
+var okQ={};
+function drawQuiz(){
+  var q=$("quiz");q.innerHTML="";
+  QZ.forEach(function(it,qi){
+    var d=document.createElement("div");d.className="q";d.innerHTML="<b>"+(qi+1)+". "+it.q+"</b>";
+    var fb=document.createElement("div");fb.className="fb";
+    it.o.forEach(function(t,oi){
+      var b=document.createElement("button");b.className="opt";b.textContent=t;
+      b.onclick=function(){
+        if(okQ[qi])return;
+        if(oi===it.a){okQ[qi]=true;b.classList.add("good");fb.innerHTML='<span class="ok">Correct!</span> '+it.e;confetti(14);wob("Yay!");upd()}
+        else{b.classList.add("bad","shake");setTimeout(function(){b.classList.remove("shake")},500);fb.innerHTML='<span class="no">Oops, not quite!</span> Hint: '+it.h;wob("Try again!")}
+      };d.appendChild(b);
+    });d.appendChild(fb);q.appendChild(d);
+  });
+}
+function upd(){
+  var n=Object.keys(okQ).length;$("qmsg").textContent=n+" of "+QZ.length+" correct";
+  $("fin").disabled=n<QZ.length;
+}
+$("fin").onclick=function(){
+  $("st3").classList.add("hide");$("done").classList.remove("hide");
+  $("stars").textContent="★★★★★";confetti(40);
+  if(done<1){done=1;save()}
+  setSteps(3);
+};
+
+/* ---------- flow ---------- */
+function setSteps(n){
+  var sp=$("stepbar").children;
+  for(var i=0;i<3;i++)sp[i].className=(i===n-1)?"on":"";
+}
+$("to2").onclick=function(){stopSay();$("st1").classList.add("hide");$("st2").classList.remove("hide");setSteps(2);running=false;drawLadder();drawChips()};
+$("to3").onclick=function(){$("st2").classList.add("hide");$("st3").classList.remove("hide");setSteps(3);drawQuiz();upd()};
+function resetS1(){
+  matched={};selNum=null;okQ={};found={};selKind=null;paused=false;setPP();
+  $("st1").classList.remove("hide");["st2","st3","done"].forEach(function(i){$(i).classList.add("hide")});
+  $("to3").classList.add("hide");$("to2").disabled=true;$("to2").textContent="Tap all 4 parts to continue";$("seen").textContent="Discovered 0 of 4 parts";$("info").innerHTML="<b>Tap a part of the model</b><br>Drag the helix to spin it. Purple balls are sugars, orange balls are phosphates, colored bars are bases, and the white dots are hydrogen bonds.";$("lmsg").textContent="Tap a number to begin.";$("lmsg").className="msg";$("lhint").textContent="";
+  setSteps(1);
+}
+/* ---------- Mascot, bubbles, confetti, title ---------- */
+var wt;
+function wob(m){var q=$("wsay");q.textContent=m;q.classList.remove("hide");clearTimeout(wt);wt=setTimeout(function(){q.classList.add("hide")},1800);var w=$("wob");w.classList.remove("jump");void w.offsetWidth;w.classList.add("jump")}
+function confetti(n){
+  var cl=["#ff4fa3","#ffd23f","#2fa8ff","#3ddc97"];n=n||24;
+  for(var i=0;i<n;i++){var d=document.createElement("div");d.className="cf";d.style.left=(Math.random()*100)+"vw";d.style.background=cl[i%4];d.style.animationDelay=(Math.random()*0.4)+"s";document.body.appendChild(d);(function(x){setTimeout(function(){x.remove()},2200)})(d)}
+}
+(function(){
+  var cl=["#ff4fa3","#ffd23f","#2fa8ff"];
+  for(var i=0;i<14;i++){var d=document.createElement("div"),z=30+Math.random()*70;d.className="bub";d.style.cssText="width:"+z+"px;height:"+z+"px;left:"+(Math.random()*100)+"vw;background:"+cl[i%3]+";animation-duration:"+(14+Math.random()*16)+"s;animation-delay:-"+(Math.random()*20)+"s";document.body.appendChild(d)}
+  var h=$("bt"),L=0,cc=["#ff4fa3","#ffd23f","#2fa8ff"];
+  ["WOBBLE","BASE"].forEach(function(w){var g=document.createElement("span");g.className="w";g.style.animation="none";g.style.textShadow="none";g.style.webkitTextStroke="0";
+    w.split("").forEach(function(ch){var sp=document.createElement("span");sp.textContent=ch;sp.style.setProperty("--c",cc[L%3]);sp.style.setProperty("--d",(L*0.15)+"s");L++;g.appendChild(sp)});h.appendChild(g)});
+})();
+
+/* ---------- Sessions 2-8: content ---------- */
+var SX={
+1:{o:"Build DNA strands using the base-pairing rules.",
+ cards:[["🧱","Nucleotide","A nucleotide is one building block of DNA: a phosphate, a sugar, and a nitrogenous base."],["🔗","Base pairing","A always pairs with T, and C always pairs with G."],["🪞","Complementary strand","One strand tells you the other. If you know the bases on one side, you can build the matching side."]],
+ act:{t:"build",ttl:"Step 2: Build the matching strand",rounds:["TACGGA","CCGATT"]},
+ quiz:[["Which base pairs with guanine (G)?",["Adenine","Cytosine","Thymine","Guanine"],1,"C and G are partners.","G always pairs with C."],["A nucleotide is made of...",["A sugar, a phosphate, and a base","Only a base","Two bases","A protein and a fat"],0,"It has three parts.","Each nucleotide has a phosphate, a sugar, and one base."],["One strand reads T-A-C-G. The matching strand is...",["A-T-G-C","T-A-C-G","G-C-A-T","A-T-C-G"],0,"Pair one letter at a time.","T-A, A-T, C-G, G-C gives A-T-G-C."],["Why are the strands called complementary?",["They are identical","Each base matches a partner on the other strand","They have different sugars","They are made of protein"],1,"Think about partners.","Each base on one strand has a matching partner on the other."]]},
+2:{o:"Zoom in from the cell to the gene and see how traits are passed on.",
+ cards:[["🔬","Nucleus","The control center of the cell. It holds the DNA."],["🧬","DNA","The molecule that stores the instructions for building and running a living thing."],["🧶","Chromosome","DNA tightly coiled into a package. Humans have 46 chromosomes (23 pairs) in body cells."],["📍","Gene","A short section of DNA with instructions for a trait, like eye color. Genes are passed from parents to children."]],
+ act:{t:"sort",ttl:"Step 2: DNA, gene, or chromosome?",cats:["DNA","Gene","Chromosome"],h:"A gene is a section of DNA, and a chromosome is a coiled package of DNA.",items:[["The twisted-ladder molecule that stores genetic information",0,"DNA is the molecule itself."],["A short section that carries instructions for freckles",1,"A gene codes for one trait."],["A tightly coiled package of DNA seen when a cell divides",2,"That is a chromosome."],["Humans have 23 pairs of these",2,"Chromosomes come in pairs, one set from each parent."],["The code A-T-C-G-G-A is part of this molecule",0,"Base sequences are written in DNA."]]},
+ quiz:[["Where is most DNA found in a human cell?",["Cell membrane","Nucleus","Ribosome","Cytoplasm only"],1,"It is the control center.","DNA is mostly in the nucleus."],["A gene is...",["A whole chromosome","A section of DNA that carries instructions for a trait","A kind of cell","A protein"],1,"It is smaller than a chromosome.","A gene is a section of DNA for a trait."],["How are traits passed from parents to children?",["Through blood","By genes on chromosomes in egg and sperm cells","By eating the same food","Through the skin"],1,"Think about the sex cells.","Genes on chromosomes travel in egg and sperm cells."],["How many chromosomes are in a normal human body cell?",["23","46","92","12"],1,"Twenty-three pairs.","46 chromosomes: 23 from each parent."]]},
+3:{o:"See how a cell copies its DNA before it divides.",
+ cards:[["✂️","Helicase","An enzyme that unzips the two strands by breaking the hydrogen bonds."],["🏗️","DNA polymerase","An enzyme that adds matching nucleotides to build each new strand."],["♊","Semi-conservative","Each new DNA has one old strand and one new strand."],["🎯","Why copy DNA?","So every new cell gets a full set of instructions when a cell divides."]],
+ act:{t:"build",ttl:"Step 2: Be the DNA polymerase",rounds:["ATGCCT","GGATCA"]},
+ quiz:[["Which enzyme unzips the DNA strands?",["DNA polymerase","Helicase","Lipase","Amylase"],1,"It unwinds the helix.","Helicase breaks the hydrogen bonds between strands."],["What does DNA polymerase do?",["Cuts DNA","Adds matching nucleotides to make a new strand","Destroys old DNA","Makes fats"],1,"It is a builder.","It builds the new strand base by base."],["After replication each new DNA has...",["Two new strands","Two old strands","One old and one new strand","No strands"],2,"Semi means half.","This is semi-conservative replication."],["Why does a cell replicate its DNA?",["To get rid of it","So each new cell has a full copy","To make it shorter","To change traits"],1,"Think about cell division.","Each new cell needs a complete set of DNA."]]},
+4:{o:"Describe mutations as changes in DNA or chromosomes.",
+ cards:[["⚡","Mutation","A change in the DNA sequence or in the chromosomes."],["🔄","Substitution","One base is swapped for another."],["➕","Insertion","An extra base is added to the sequence."],["➖","Deletion","A base is removed from the sequence."]],
+ act:{t:"sort",ttl:"Step 2: Which mutation is it?",cats:["Substitution","Insertion","Deletion"],h:"Swapped means substitution, added means insertion, removed means deletion.",items:[["ATCGGA became ATGGGA (C changed to G)",0,"One base was swapped."],["ATCGGA became ATCAGGA (an A was added)",1,"An extra base was added."],["ATCGGA became ATGGA (the C is missing)",2,"A base was removed."],["TTAGC became TTCGC",0,"A became C: a swap."],["GCAT became GCAAT",1,"An extra A was added."]]},
+ quiz:[["A mutation is...",["A change in DNA or chromosomes","A new cell","A kind of protein","A normal copy"],0,"Think change.","A mutation is a change in DNA or chromosomes."],["Which mutation swaps one base for another?",["Substitution","Insertion","Deletion","Replication"],0,"Swap.","Substitution replaces one base with another."],["An extra base is added. This is a(n)...",["Deletion","Substitution","Insertion","Pairing"],2,"Extra means added.","That is an insertion."],["Adding or removing bases can...",["Shift how the sequence is read","Never matter","Only change color","Stop all copying"],0,"The sequence is read in groups.","It can shift the reading of the whole sequence after it."]]},
+5:{o:"Identify factors that cause mutations: radiation, chemicals, infectious agents.",
+ cards:[["🕵️","Mutagen","Anything that can cause a mutation."],["☀️","Radiation","Ultraviolet rays and X-rays can damage DNA."],["🧪","Chemicals","Some chemicals, like those in tobacco smoke, can change DNA."],["🦠","Infectious agents","Some viruses, like HPV, can lead to DNA changes in cells."]],
+ act:{t:"sort",ttl:"Step 2: Find the cause",cats:["Radiation","Chemical","Infectious agent"],h:"Think: is it energy, a substance, or a germ?",items:[["Too much ultraviolet light from the sun",0,"UV is radiation."],["Chemicals in tobacco smoke",1,"Smoke contains harmful chemicals."],["Human papillomavirus (HPV)",2,"A virus is an infectious agent."],["Repeated X-rays without protection",0,"X-rays are radiation."],["Benzene in some industrial solvents",1,"Benzene is a chemical mutagen."],["Hepatitis B virus",2,"Viruses are infectious agents."]]},
+ quiz:[["Anything that can cause mutations is a...",["Enzyme","Mutagen","Gene","Nucleus"],1,"Mutation plus gen.","A mutagen causes mutations."],["Which is a radiation source that can damage DNA?",["Ultraviolet rays","Water","Sugar","Sound"],0,"Think of sunburn.","UV rays can damage DNA."],["Which is an infectious agent linked to DNA changes?",["Certain viruses like HPV","Vitamins","Exercise","Sleep"],0,"Think of a germ.","Some viruses can lead to DNA changes."],["How can you lower your risk of DNA damage?",["Use sunscreen and avoid tobacco","Stay in the sun all day","Smoke more","Skip safety gear for X-rays"],0,"Choose the protective habit.","Avoiding mutagens lowers the risk."]]},
+6:{o:"Use information from secondary sources to explain beneficial, harmful, and neutral effects of mutations.",
+ cards:[["🌟","Beneficial","A mutation that gives an advantage, like lactose tolerance in adults."],["⚠️","Harmful","A mutation that causes problems, like cystic fibrosis."],["😐","Neutral","A mutation with no noticeable effect on the organism."],["📚","Secondary sources","Textbooks, science articles, and reports that explain research done by others. Check the author and date."]],
+ act:{t:"sort",ttl:"Step 2: Open the case files",cats:["Beneficial","Harmful","Neutral"],h:"Ask: does it help, hurt, or make no difference?",items:[["Adults who can digest milk because of a lactase gene change",0,"It gives an advantage in digesting milk."],["Cystic fibrosis: thick mucus builds up in the lungs",1,"It causes serious health problems."],["A change in DNA that does not alter the protein made",2,"No effect is seen."],["Sickle cell anemia caused by one changed base",1,"It can cause serious illness."],["Bacteria that survive antibiotics because of a mutation",0,"It helps the bacteria survive, though it is a problem for treatment."],["A different earlobe shape with no health effect",2,"It makes no difference to health."]]},
+ quiz:[["A mutation that gives an advantage is...",["Beneficial","Harmful","Neutral","Impossible"],0,"Advantage means helpful.","Beneficial mutations help survival."],["A mutation with no noticeable effect is...",["Beneficial","Harmful","Neutral","Deadly"],2,"No effect.","Neutral mutations cause no noticeable change."],["Which is the most reliable secondary source?",["A science textbook","A rumor in a group chat","An unsigned post","A meme"],0,"Pick the checked, authored source.","Textbooks and reputable science articles are reliable."],["Sickle cell anemia is an example of a...",["Harmful mutation","Neutral mutation","Replication","Complementary strand"],0,"It causes illness.","It can cause serious illness, though one copy can protect against malaria, so effects depend on the situation."]]},
+7:{o:"Review everything: structure, replication, and mutation.",
+ cards:[["🌀","Structure","DNA is a double helix: sugar-phosphate backbones with paired bases (A-T, C-G)."],["📋","Replication","Helicase unzips, DNA polymerase builds, and each new DNA has one old and one new strand."],["💥","Mutation","A change in DNA caused by errors or by radiation, chemicals, or infectious agents."],["⚖️","Effects","Mutations can be beneficial, harmful, or neutral."]],
+ act:{t:"sort",ttl:"Step 2: Challenge round",cats:["Structure","Replication","Mutation"],h:"Which big idea does the clue belong to?",items:[["Helicase unzips the strands",1,"Helicase works in replication."],["C pairs with G",0,"Base pairing is part of the structure."],["UV light damages bases",2,"Radiation can cause mutations."],["Each new DNA has one old strand",1,"This is semi-conservative replication."],["Sugar-phosphate backbone",0,"The backbone is part of DNA structure."],["An extra base is inserted",2,"Insertion is a mutation."]]},
+ quiz:[["Which process copies DNA before a cell divides?",["Replication","Mutation","Digestion","Respiration"],0,"Copy.","Replication copies DNA."],["Cytosine (C) pairs with...",["A","T","G","C"],2,"C and G are partners.","C pairs with G."],["Which can cause mutations?",["UV radiation","Drinking water","Sleeping","Laughing"],0,"Think of a mutagen.","UV radiation is a mutagen."],["Effects of mutations can be...",["Beneficial, harmful, or neutral","Only harmful","Only beneficial","None"],0,"Three possible outcomes.","Mutations can help, harm, or make no difference."],["Which enzyme unzips DNA?",["Helicase","Polymerase","Lipase","Amylase"],0,"It starts with H.","Helicase unzips the strands."]]}
+};
+
+/* ---------- Generic session engine ---------- */
+var G=null,gi=0,gFound={};
+function openGen(i){
+  G=SX[i];gi=i;gFound={};
+  $("gT").textContent="Session "+(i+1)+": "+SESS[i][0];
+  $("gO").textContent="Competency: "+SESS[i][1]+". "+G.o;
+  var c=$("gcards");c.innerHTML="";
+  G.cards.forEach(function(cd,k){
+    var b=document.createElement("button");b.className="card";b.innerHTML='<span class="em">'+cd[0]+'</span><b>'+cd[1]+'</b>';
+    b.onclick=function(){
+      document.querySelectorAll("#gcards .card").forEach(function(x){x.classList.remove("sel")});b.classList.add("sel");
+      var box=$("ginfo");box.innerHTML="<b>"+cd[1]+"</b><br>"+cd[2];box.classList.remove("reveal");void box.offsetWidth;box.classList.add("reveal");
+      gFound[k]=true;lastSay=cd[1]+". "+cd[2];if(narrOn)speak(lastSay);wob("Great find!");
+      var n=Object.keys(gFound).length;$("gseen").textContent="Discovered "+n+" of "+G.cards.length;
+      if(n>=G.cards.length){$("g1n").disabled=false;$("g1n").textContent="Next: play the activity"}
+    };c.appendChild(b);
+  });
+  $("ginfo").innerHTML="<b>Tap a card</b><br>Each card explains one idea.";
+  $("gseen").textContent="Discovered 0 of "+G.cards.length;
+  $("g1n").disabled=true;$("g1n").textContent="Tap all cards to continue";
+  $("gnarr").classList.toggle("hide",!TTS);
+  gStep(1);show("gen");
+}
+function gStep(n){
+  ["g1","g2","g3"].forEach(function(id,k){$(id).classList.toggle("hide",k!==n-1)});
+  $("gdone").classList.toggle("hide",n!==4);
+  var sp=$("gbar").children;for(var i=0;i<3;i++)sp[i].className=(i===Math.min(n,3)-1)?"on":"";
+}
+function bub(ch){var e=document.createElement("span");e.className="bb";e.textContent=ch;e.style.background=COL[ch];return e}
+function buildAct(a,box){
+  var r=0,pos=0;
+  function draw(msg){
+    var s=a.rounds[r];
+    box.innerHTML='<p class="sub">Round '+(r+1)+' of '+a.rounds.length+'. Tap the base that pairs with the glowing ? bubble.</p><div class="strand" id="bt1"></div><div class="strand" id="bt2"></div><div class="chips" id="bpal"></div><p class="msg" id="bmsg">'+(msg||"")+'</p>';
+    s.split("").forEach(function(ch,k){
+      $("bt1").appendChild(bub(ch));var e;
+      if(k<pos)e=bub(PAIR[ch]);else{e=document.createElement("span");e.className="bb empty"+(k===pos?" next":"");e.textContent="?"}
+      $("bt2").appendChild(e);
+    });
+    ["A","T","C","G"].forEach(function(ch){
+      var b=document.createElement("button");b.className="chip";b.textContent=ch;b.style.background=COL[ch];
+      b.onclick=function(){
+        var cur=s[pos];
+        if(ch===PAIR[cur]){
+          pos++;var m='<span class="ok">Correct! '+ch+' pairs with '+cur+'.</span>';
+          if(pos>=s.length){r++;pos=0;
+            if(r>=a.rounds.length){box.innerHTML='<p class="msg ok">Strand complete! Great building!</p>';$("g2n").classList.remove("hide");confetti();wob("Awesome!");return}
+            confetti(20);wob("Round done!");m='<span class="ok">Round complete! Next strand.</span>';
+          }
+          draw(m);
+        }else{
+          b.classList.add("shake");setTimeout(function(){b.classList.remove("shake")},500);
+          $("bmsg").innerHTML='<span class="no">Oops!</span> '+ch+' does not pair with '+cur+'. Hint: A-T and C-G.';wob("Try again!");
+        }
+      };$("bpal").appendChild(b);
+    });
+  }
+  draw("");
+}
+function sortAct(a,box){
+  var k=0,n=a.items.length;
+  function draw(fb){
+    if(k>=n){box.innerHTML='<p class="msg ok">All sorted! Great job!</p>';$("g2n").classList.remove("hide");confetti();wob("Awesome!");return}
+    var it=a.items[k];
+    box.innerHTML='<p class="msg">'+(fb||"")+'</p><p class="sub">Item '+(k+1)+' of '+n+'. Where does this belong?</p><div class="case">'+it[0]+'</div><div class="chips" id="scat"></div><p class="msg" id="smsg"></p>';
+    a.cats.forEach(function(c,ci){
+      var b=document.createElement("button");b.className="chip big";b.textContent=c;
+      b.onclick=function(){
+        if(ci===it[1]){k++;confetti(10);draw('<span class="ok">Correct!</span> '+it[2])}
+        else{b.classList.add("shake");setTimeout(function(){b.classList.remove("shake")},500);$("smsg").innerHTML='<span class="no">Not quite!</span> Hint: '+a.h;wob("Try again!")}
+      };$("scat").appendChild(b);
+    });
+  }
+  draw("");
+}
+function quizG(list,box,msg,fin){
+  box.innerHTML="";var okq={};fin.disabled=true;msg.textContent="0 of "+list.length+" correct";
+  list.forEach(function(it,qi){
+    var d=document.createElement("div");d.className="q";d.innerHTML="<b>"+(qi+1)+". "+it[0]+"</b>";
+    var fb=document.createElement("div");fb.className="fb";
+    it[1].forEach(function(t,oi){
+      var b=document.createElement("button");b.className="opt";b.textContent=t;
+      b.onclick=function(){
+        if(okq[qi])return;
+        if(oi===it[2]){okq[qi]=true;b.classList.add("good");fb.innerHTML='<span class="ok">Correct!</span> '+it[4];confetti(14);wob("Yay!");var n=Object.keys(okq).length;msg.textContent=n+" of "+list.length+" correct";fin.disabled=n<list.length}
+        else{b.classList.add("bad","shake");setTimeout(function(){b.classList.remove("shake")},500);fb.innerHTML='<span class="no">Oops, not quite!</span> Hint: '+it[3];wob("Try again!")}
+      };d.appendChild(b);
+    });d.appendChild(fb);box.appendChild(d);
+  });
+}
+$("g1n").onclick=function(){stopSay();gStep(2);$("g2n").classList.add("hide");$("gattl").textContent=G.act.ttl;(G.act.t==="build"?buildAct:sortAct)(G.act,$("gact"))};
+$("g2n").onclick=function(){gStep(3);quizG(G.quiz,$("gquiz"),$("gqm"),$("gfin"))};
+$("gfin").onclick=function(){gStep(4);$("gdt").textContent=gi<7?"Great job, "+nick+"! Session "+(gi+2)+" is unlocked.":"You finished all 8 sessions. Congratulations!";if(done<gi+1){done=gi+1;save()}confetti(40)};
+$("gnarr").onclick=function(){narrOn=!narrOn;this.textContent="Narration: "+(narrOn?"On":"Off");if(!narrOn)stopSay()};
+/* ---------- Nickname ---------- */
+var ADJ=["Bouncy","Giggly","Wobbly","Sparkly","Zippy","Fuzzy","Sunny","Bubbly"],NOUN=["Base","Helix","Gene","Bubble","Pair","Strand","Atom","Cell"];
+function enterHub(){loadDone();renderHub();show("hub")}
+function askNick(){$("nick").value=nick;$("nickmsg").textContent="";show("welcome");$("nick").focus()}
+function submitNick(){
+  var v=$("nick").value.replace(/\s+/g," ").trim().slice(0,20);
+  if(!v){$("nickmsg").className="msg no";$("nickmsg").textContent="Please type a nickname first.";$("nick").classList.add("shake");setTimeout(function(){$("nick").classList.remove("shake")},500);return}
+  nick=v;try{localStorage.setItem("dnaLabNick",nick)}catch(e){}
+  confetti(30);wob("Hi, "+nick+"!");enterHub();
+}
+$("nickGo").onclick=submitNick;
+$("nick").onkeydown=function(e){if(e.key==="Enter")submitNick()};
+$("nickRand").onclick=function(){$("nick").value=ADJ[Math.floor(Math.random()*ADJ.length)]+" "+NOUN[Math.floor(Math.random()*NOUN.length)]};
+$("chg").onclick=askNick;
+if(nick)enterHub();else askNick();
+
+
+</script>
+</body>
+</html>
