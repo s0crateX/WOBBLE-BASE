@@ -1,0 +1,369 @@
+.beneficial h1 {
+  font-size: clamp(17px, 5vw, 24px);
+  line-height: 1.15;
+}
+.beneficial > .lesson-panel {
+  width: 100%;
+  max-width: 650px;
+}
+.beneficial .lesson-heading h2 {
+  font-size: clamp(17px, 4.8vw, 21px);
+}
+.beneficial .lesson-audio,
+.b7-tools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.b7-options,
+.b7-dna {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.b7-options.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.b7-options.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.b7-options button,
+.b7-tools button,
+.b7-save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #faf9ff;
+  color: #46377b;
+  border: 1px solid #cec5ef;
+  border-radius: var(--radius-control);
+  box-shadow: 0 1px 2px #241c470a;
+  font-size: 14px;
+  line-height: 1.25;
+  font-weight: 750;
+  padding: 6px 4px;
+  overflow-wrap: anywhere;
+}
+.b7-options button[data-done='true'],
+.b7-save:disabled {
+  background: #e2f8f0;
+  color: #166447;
+  border-color: #8ed6bc;
+}
+.b7-options button[aria-pressed='true'] {
+  background: #553ab2;
+  color: white;
+  border-color: #553ab2;
+}
+.b7-options button[data-wrong='true'] {
+  background: #fff0f5;
+  color: #972a56;
+  border-color: #c03e73;
+}
+.b7-tools button {
+  flex: auto;
+}
+.b7-tools button:disabled {
+  opacity: 0.6;
+}
+.beneficial blockquote,
+.b7-chart,
+.b7-scene {
+  background: #14213f;
+  color: white;
+  border-radius: var(--radius-panel);
+  padding: 16px;
+  min-width: 0;
+}
+.beneficial blockquote {
+  font-size: clamp(21px, 5vw, 28px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  text-align: center;
+  padding: 32px 20px;
+  text-wrap: balance;
+}
+.beneficial label {
+  font-weight: 700;
+  font-size: 14px;
+}
+.beneficial textarea {
+  display: block;
+  width: 100%;
+  font-weight: 450;
+  font-size: 16px;
+  margin-top: 6px;
+}
+.beneficial :is(button, summary, textarea, a):focus-visible {
+  outline: 3px solid #805cf0;
+  outline-offset: 2px;
+}
+.b7-dna {
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.b7-dna button {
+  min-width: 0;
+  background: #334567;
+  border-radius: var(--radius-control);
+  font-size: 17px;
+  font-weight: 750;
+}
+.b7-dna button:nth-child(3n + 4) {
+  margin-left: 4px;
+}
+.b7-dna small {
+  display: block;
+  font-size: 11px;
+}
+.b7-dna button[data-edited='true'] {
+  background: #ffdb73;
+  color: #29213b;
+}
+.b7-dna button[aria-pressed='true'] {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.b7-chart table {
+  width: 100%;
+  font-size: 15px;
+  table-layout: fixed;
+  text-align: center;
+}
+.b7-chart th:first-child {
+  width: 18%;
+  text-align: left;
+}
+.b7-chart th {
+  color: #cfdbfa;
+  font-size: 13px;
+}
+.b7-chart td,
+.b7-chart th {
+  padding: 7px 0;
+  border-bottom: 1px solid #354360;
+}
+.b7-chart td + td,
+.b7-chart th + th + th {
+  border-left: 1px solid #485772;
+}
+.b7-chart td div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  padding: 0 3px;
+}
+.b7-chart td span {
+  font-weight: 700;
+  line-height: 1.7;
+  border-radius: var(--radius-control);
+}
+.b7-chart [data-change='true'] {
+  background: #ffdb73;
+  color: #201a39;
+}
+.b7-chart tr:last-child td {
+  color: #88efd0;
+}
+.b7-chart tr:last-child > * {
+  border-bottom: 0;
+}
+.beneficial .org-sheet p.b7-task {
+  color: #584393;
+  font-size: 13px;
+  font-weight: 650;
+}
+.benefit-art {
+  width: 100%;
+  height: clamp(110px, 17svh, 200px);
+  display: block;
+}
+.b7-scene {
+  padding-top: 6px;
+}
+.b7-scene h3 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  font-weight: 750;
+}
+.b7-scene p {
+  color: #e2eaff;
+  font-size: 14px;
+  line-height: 1.42;
+}
+.beneficial .discussion a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #5838a4;
+  text-decoration: underline;
+  padding: 8px 0;
+}
+@media (hover: hover) {
+  .b7-options button:not([aria-pressed='true']):hover,
+  .b7-tools button:enabled:hover,
+  .b7-save:enabled:hover {
+    border-color: #7756cb;
+    background: #eeeaff;
+  }
+  .b7-dna button:hover {
+    outline: 2px solid #9ee6ff;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .beneficial {
+    --b7-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .beneficial:not(:has(:focus-visible)) .b7-chart [data-change='true'] {
+    animation: b7-trace 250ms var(--b7-out) backwards;
+  }
+  .beneficial:not(:has(:focus-visible)) .b7-arrive {
+    animation: b7-arrive 300ms var(--b7-out) both;
+  }
+  .beneficial:not(:has(:focus-visible)) .b7-fade {
+    animation: b7-fade 200ms var(--b7-out) both;
+  }
+  .b7-options button {
+    transition:
+      background-color 150ms,
+      color 150ms;
+  }
+}
+@keyframes b7-trace {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+}
+@keyframes b7-arrive {
+  from {
+    opacity: 0;
+    translate: -18px 0;
+  }
+}
+@keyframes b7-fade {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+}
+@media (max-width: 639px) {
+  .beneficial .org-sheet {
+    gap: 10px;
+  }
+  .b7-options button,
+  .b7-tools button,
+  .b7-save {
+    font-size: 13px;
+  }
+  .beneficial .b7-tools button,
+  .beneficial .b7-save {
+    min-height: 36px;
+  }
+  .b7-options.four,
+  .b7-options.three {
+    gap: 5px;
+  }
+  .b7-options.four button,
+  .b7-options.three button {
+    font-size: clamp(11px, 3.12vw, 13px);
+    gap: 2px;
+    padding-inline: 2px;
+  }
+  .b7-options.four svg {
+    flex: none;
+  }
+  .b7-chart {
+    padding: 10px;
+  }
+  .b7-chart th {
+    font-size: clamp(11px, 3vw, 13px);
+  }
+  .b7-chart table {
+    font-size: clamp(10.5px, 3.15vw, 14px);
+  }
+  .b7-chart td,
+  .b7-chart th {
+    padding: 5px 0;
+  }
+  .b7-chart td div {
+    padding: 0 1px;
+  }
+  .b7-chart .b7-dna button {
+    min-height: 43px;
+    font-size: 15px;
+  }
+  .b7-scene {
+    padding: 6px 12px 12px;
+  }
+  .b7-scene p {
+    font-size: 13px;
+  }
+}
+@media (max-width: 639px) and (max-height: 700px) {
+  .anatomy.beneficial,
+  .beneficial .lesson-panel {
+    gap: 6px;
+  }
+  .beneficial .lesson-panel {
+    padding: 9px;
+  }
+  .beneficial .org-progress button {
+    min-height: 32px;
+    padding-block: 3px;
+  }
+  .beneficial .org-progress button > :is(svg, b) {
+    display: none;
+  }
+  .beneficial .lesson-caption {
+    padding: 6px 9px;
+    gap: 4px;
+  }
+  .beneficial .lesson-caption p {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .b7-chart td,
+  .b7-chart th {
+    padding: 2px 0;
+  }
+  .b7-dna {
+    margin-bottom: 5px;
+  }
+  .b7-chart {
+    padding: 7px;
+  }
+  .benefit-art,
+  .beneficial .s6-picture {
+    height: 88px;
+  }
+  .beneficial .b7-options button {
+    min-height: 36px;
+  }
+}
+.beneficial table.b7-chart {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.8rem;
+}
+.beneficial table.b7-chart :is(td, th) {
+  padding: 7px 5px;
+  vertical-align: top;
+}
+.beneficial table.b7-chart caption {
+  padding-bottom: 6px;
+  color: #443c63;
+  font-weight: 700;
+  text-align: left;
+}
+.beneficial table.b7-chart:not(:has(caption)) td {
+  font-family: monospace;
+}
+.beneficial .b7-chart + label {
+  display: block;
+  margin-bottom: 14px;
+}

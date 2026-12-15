@@ -1,771 +1,679 @@
-import React, { useState } from 'react';
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Dna,
-  RotateCcw,
-  Save,
-  Sparkles,
-  Volume2,
-} from 'lucide-react';
-import { QuizPanel, SessionStepper } from '../components/SharedUI';
+import { GrowingTextarea } from '../components/GrowingTextarea';
+import { useState } from 'react';
+import { ArrowRight, BookOpen, CheckCircle2, LockKeyhole, Save } from 'lucide-react';
+import { LessonVoice, LessonTitle, VoiceSwitch } from '../components/LessonVoice';
+import { ZoomDiagram } from '../components/ZoomDiagram';
+import { useGuidedCheck } from '../components/GuidedCheck';
+import { useLessonVoice } from '../hooks/useLessonVoice';
+import { playErrorSfx, playSuccessSfx } from '../lib/audio';
 import {
   CODON_TABLE,
-  DNA_BASE_INFO,
-  compareTemplateMutation,
+  dnaTriplets,
   splitCodons,
   transcribeTemplate,
   translateMrna,
-  type DnaBase,
 } from '../lib/genetics';
-import {
-  playCelebrationSfx,
-  playErrorSfx,
-  playSuccessSfx,
-  playTapSfx,
-  speakText,
-  stopSpeaking,
-} from '../lib/audio';
+import { scrambled, shuffled } from '../lib/shuffle';
 import type { SessionComponentProps } from './types';
+import './anatomy.css';
+import './organization.css';
+import './protein.css';
 
-// Exact template strand from Session 3 PDF: T-A-C G-G-A C-T-T -> mRNA: A-U-G C-C-U G-A-A -> Met-Pro-Glu
-const ORIGINAL_TEMPLATE: DnaBase[] = ['T', 'A', 'C', 'G', 'G', 'A', 'C', 'T', 'T'];
-const ALL_BASES: DnaBase[] = ['A', 'T', 'C', 'G'];
-
-const PATHWAY_ORDER = ['Chromosome', 'DNA', 'Gene', 'mRNA', 'Protein', 'Visible Trait'];
-const PATHWAY_SHUFFLED = ['mRNA', 'Visible Trait', 'DNA', 'Chromosome', 'Protein', 'Gene'];
-
-const CODON_CHALLENGES: { codon: string; anticodon: string; correct: string; options: string[] }[] = [
-  { codon: 'AUG', anticodon: 'UAC', correct: 'Met', options: ['Met', 'Pro', 'Val'] },
-  { codon: 'CCU', anticodon: 'GGA', correct: 'Pro', options: ['Leu', 'Pro', 'Glu'] },
-  { codon: 'GAA', anticodon: 'CUU', correct: 'Glu', options: ['Gly', 'Arg', 'Glu'] },
+const levels = ['Cell', 'Nucleus', 'Chromosome', 'DNA', 'Gene'];
+const facts = [
+  'A cell is the basic unit of life. Which compartment protects its chromosomes?',
+  'The nucleus holds structures made of tightly packed DNA and proteins. Find one.',
+  'A chromosome packages a long molecule. What forms the twisted ladder?',
+  'In DNA, A pairs with T and C pairs with G. What do we call the highlighted section?',
+  'A gene is a section of DNA. Its base order can guide protein production. A change may affect a trait or have no visible effect.',
 ];
+const pathway = [...levels.slice(2), 'mRNA', 'Protein', 'Trait'];
+const clues = [
+  'Start with the structure that packages DNA.',
+  'Which molecule is packed into a chromosome?',
+  'Which section of DNA carries instructions for a product?',
+  'What carries a copy of those instructions to a ribosome?',
+  'What does an amino acid chain fold into?',
+  'What observable feature can a protein influence?',
+];
+const traits = ['Flower color', 'Eye color', 'Hair type'];
+const examples = [
+  ['Pink', 'Pale pink'],
+  ['Brown', 'Amber'],
+  ['Curly', 'Wavy'],
+];
+const template = 'TACGGACTT';
+const triplets = dnaTriplets(template);
+const codons = splitCodons(transcribeTemplate(template));
+const amino = codons.map((c) => CODON_TABLE[c].short);
+const solutions = [...codons, ...amino];
+const alternatives = [
+  ['UAC', 'ATG'],
+  ['GGA', 'CCA'],
+  ['CUU', 'GAG'],
+  ['Pro', 'Val'],
+  ['Leu', 'Glu'],
+  ['Gly', 'Arg'],
+];
+const intro = 'Go from largest to smallest. Which level is shown?';
+const predict =
+  'Choose a trait. Draw or write a simple model on paper, then explain your idea in one sentence.';
+const swap = 'Switch roles. Pick one DNA base to replace, then run the model again.';
+const summary =
+  'Proteins help traits develop. Several genes and the environment can influence the same trait.';
 
-type TraitPreset = 'flower' | 'eye';
+function challenge(i: number) {
+  if (i < 3) return 'Which mRNA codon pairs with ' + triplets[i] + '?';
+  return 'Which amino acid does ' + codons[i - 3] + ' specify? Use the codon chart.';
+}
 
-export const Session3Protein: React.FC<SessionComponentProps> = ({
-  session,
-  teacherUnlocked,
-  narrationOn,
-  onOpenCodonChart,
-  onCheer,
-  onAddLabEntry,
-  onSessionComplete,
-  onBackToHub,
-}) => {
-  // Stage 1: Pathway Hook | Stage 2: Nucleus-to-Ribosome Lab | Stage 3: 1-Base Mutation & Recording Table | Stage 4: Quiz | Stage 5: Done
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [maxStep, setMaxStep] = useState(1);
+function TraitArt({ id, changed = false }: { id: number; changed?: boolean }) {
+  return (
+    <svg viewBox="0 0 100 76" aria-hidden="true">
+      {id === 0 ? (
+        <g transform="translate(50 38)">
+          {[0, 60, 120, 180, 240, 300].map((deg) => (
+            <g key={deg} transform={'rotate(' + deg + ')'}>
+              <path
+                d="M0 0C-40-30-2-42 0-31C9-43 36-25 0 0"
+                fill={changed ? '#ffdbe7' : '#ff73aa'}
+                stroke="#ad3269"
+                strokeWidth="1.6"
+              />
+              <path d="M0-6V-22" stroke="#b83769" opacity=".5" strokeWidth="2" />
+            </g>
+          ))}
+          <circle r="11" fill="#ffcd46" stroke="#953952" strokeWidth="2" />
+          <circle r="5" fill="#f19027" />
+        </g>
+      ) : id === 1 ? (
+        <g stroke="#392c53" strokeWidth="3">
+          <path d="M6 39Q48-12 94 39Q48 88 6 39Z" fill="white" />
+          <circle cx="50" cy="39" r="21" fill={changed ? '#edb447' : '#986344'} />
+          <circle cx="50" cy="39" r="11" fill="#302548" />
+          <circle cx="44" cy="32" r="5" stroke="none" fill="white" />
+        </g>
+      ) : (
+        <g fill="none" strokeLinecap="round">
+          {[26, 50, 74].map((x) => (
+            <g key={x} transform={'translate(' + x + ' 9)'}>
+              {['#432741', '#a35640'].map((c, i) => (
+                <path
+                  key={c}
+                  d={changed ? 'M0 0Q-12 16 0 30T0 58' : 'M0 0Q-15 7 0 15T0 30T0 45T0 58'}
+                  stroke={c}
+                  strokeWidth={i ? 6 : 10}
+                />
+              ))}
+            </g>
+          ))}
+        </g>
+      )}
+    </svg>
+  );
+}
 
-  // Stage 1 Hook: Connects of DNA to a Visible Trait (PDF Activity 2)
-  const [hookTrait, setHookTrait] = useState<'Flower Color' | 'Eye Color' | 'Hair Texture'>('Flower Color');
-  const [pathwayPlaced, setPathwayPlaced] = useState<string[]>([]);
-  const [pathwayMsg, setPathwayMsg] = useState('Tap the 6 tiles in order from Chromosome all the way to Visible Trait!');
+function Trail({ labels, count }: { labels: string[]; count: number }) {
+  return (
+    <ol className="protein-trail" aria-label="Your sequence">
+      {labels.map((l, i) => (
+        <li key={l} aria-current={i === count ? 'step' : undefined}>
+          {i < count ? l : i + 1}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-  // Stage 2 Lab: Transcribe + Translate actively at the Ribosome
-  const [transcribed, setTranscribed] = useState(false);
-  const [translatedCodons, setTranslatedCodons] = useState<Record<number, boolean>>({});
-  const [ribosomeFeedback, setRibosomeFeedback] = useState('Step A: Click "Transcribe DNA → mRNA" inside the Nucleus.');
+function Results({ dna, trait }: { dna: string; trait: number }) {
+  const rna = splitCodons(transcribeTemplate(dna));
+  const lost = rna[0] !== 'AUG';
+  const chain = lost ? [] : translateMrna(rna.join('')).proteinChain;
+  const changed = chain.join() !== amino.join();
+  const rows = [
+    ['DNA 3′ → 5′', triplets.join(' '), dnaTriplets(dna).join(' ')],
+    ['mRNA 5′ → 3′', codons.join(' '), rna.join(' ')],
+    ['Chain', amino.join(' · '), lost ? 'No start' : chain.join(' · ')],
+  ];
+  return (
+    <>
+      <table className="protein-results" aria-label="Recording table">
+        <thead>
+          <tr>
+            <th>Run</th>
+            <th>Original</th>
+            <th>Changed</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, a, b]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{a}</td>
+              <td data-different={a !== b}>{b}</td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row">{traits[trait]}</th>
+            {[false, changed].map((diff, i) => (
+              <td key={i}>
+                <TraitArt id={trait} changed={diff} />
+                {examples[trait][Number(diff)]}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        {lost
+          ? 'The start codon is missing, so this chain cannot start here.'
+          : chain.includes('STOP')
+            ? 'A stop signal ends translation before the chain is complete.'
+            : changed
+              ? 'A different codon changed an amino acid.'
+              : 'Different codons can specify the same amino acid. The chain stayed the same.'}{' '}
+        This classroom model shows a trait change whenever the chain changes. Real traits can stay
+        the same.
+      </p>
+    </>
+  );
+}
 
-  // Stage 3 Mutate & Record
-  const [traitMode, setTraitMode] = useState<TraitPreset>('flower');
-  const [mutatedBases, setMutatedBases] = useState<DnaBase[]>([...ORIGINAL_TEMPLATE]);
-  const [activeIdx, setActiveIdx] = useState<number | null>(null);
-  const [recordedCount, setRecordedCount] = useState(0);
-
-  const origSeq = ORIGINAL_TEMPLATE.join('');
-  const mutSeq = mutatedBases.join('');
-  const origMrna = transcribeTemplate(origSeq);
-  const mutMrna = transcribeTemplate(mutSeq);
-  const origCodons = splitCodons(origMrna);
-  const mutCodons = splitCodons(mutMrna);
-  const origAAs = translateMrna(origMrna).proteinChain;
-  const mutAAs = translateMrna(mutMrna).proteinChain;
-
-  const impact = compareTemplateMutation(origSeq, mutSeq, 'template').impact;
-  const hasMutated = origSeq !== mutSeq;
-  const pathwayDone = pathwayPlaced.length === PATHWAY_ORDER.length;
-  const translatedCount = Object.keys(translatedCodons).length;
-  const ribosomeDone = transcribed && translatedCount >= 3;
-
-  const pickPathwayTile = (tile: string) => {
-    if (pathwayPlaced.includes(tile)) return;
-    const expected = PATHWAY_ORDER[pathwayPlaced.length];
-    if (tile === expected) {
-      playSuccessSfx();
-      const next = [...pathwayPlaced, tile];
-      setPathwayPlaced(next);
-      if (next.length === PATHWAY_ORDER.length) {
-        setPathwayMsg(`Pathway ignited! That is how DNA guides ${hookTrait.toLowerCase()} through proteins.`);
-        onCheer('Central Dogma Unlocked!');
-      } else {
-        setPathwayMsg(`Locked in ${tile}! What comes after ${tile}?`);
-      }
-    } else {
-      playErrorSfx();
-      setPathwayMsg(`Not ${tile} yet — think what directly follows ${pathwayPlaced[pathwayPlaced.length - 1] ?? 'the start'}.`);
-    }
-  };
-
-  const runTranscription = () => {
-    playSuccessSfx();
-    setTranscribed(true);
-    setRibosomeFeedback('mRNA left the Nucleus! Now match each codon (AUG, CCU, GAA) at the Ribosome using the Codon Chart.');
-    onCheer('mRNA Transcribed!');
-    if (narrationOn) {
-      speakText('Transcription complete! DNA template T A C, G G A, C T T became mRNA A U G, C C U, G A A.');
-    }
-  };
-
-  const pickCodonMatch = (idx: number, choice: string) => {
-    if (!transcribed || translatedCodons[idx]) return;
-    const ch = CODON_CHALLENGES[idx];
-    if (choice === ch.correct) {
-      playSuccessSfx();
-      const next = { ...translatedCodons, [idx]: true };
-      setTranslatedCodons(next);
-      const count = Object.keys(next).length;
-      if (count >= 3) {
-        setRibosomeFeedback('Polypeptide complete: Met – Pro – Glu folded into an active pigment enzyme!');
-        onCheer('Protein Built!');
-      } else {
-        setRibosomeFeedback(`tRNA (${ch.anticodon}) delivered ${ch.correct} for codon ${ch.codon}! Match the remaining codon.`);
-        onCheer(`Matched ${ch.correct}!`);
-      }
-    } else {
-      playErrorSfx();
-      setRibosomeFeedback(`Hint: Open the Codon Chart button and look up ${ch.codon} (First base ${ch.codon[0]}, Second ${ch.codon[1]}, Third ${ch.codon[2]}).`);
-    }
-  };
-
-  const setBaseAt = (index: number, nextBase: DnaBase) => {
-    playTapSfx();
-    setMutatedBases((prev) => {
-      const copy = [...prev];
-      copy[index] = nextBase;
-      return copy;
+export function Session3Protein(props: SessionComponentProps) {
+  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked } = props;
+  const [step, setStep] = useState(0);
+  const [review, setReview] = useState(0);
+  const [trait, setTrait] = useState(0);
+  const [ideas, setIdeas] = useState(['', '', '']);
+  const idea = ideas[trait];
+  const [started, setStarted] = useState(false);
+  const [round, setRound] = useState(0);
+  const [position, setPosition] = useState<number | null>(null);
+  const [replacement, setReplacement] = useState('');
+  const [ran, setRan] = useState(false);
+  const [saved, setSaved] = useState('');
+  const [linked, setLinked] = useState(0);
+  const [note, setNote] = useState('');
+  const [bank] = useState(() => scrambled(levels));
+  const [tiles] = useState(() => scrambled(pathway));
+  const [bases] = useState(() => shuffled(['A', 'C', 'G', 'T']));
+  const [questions] = useState(() => {
+    let last = -1;
+    return solutions.map((correct, i) => {
+      const choices = shuffled(alternatives[i]);
+      last = shuffled([0, 1, 2]).find((n) => n !== last)!;
+      choices.splice(last, 0, correct);
+      return choices;
     });
-    setActiveIdx(null);
-    onCheer(`Base #${index + 1} → ${nextBase}`);
-  };
-
-  const saveComparison = () => {
-    playSuccessSfx();
+  });
+  const voice = useLessonVoice(narrationOn, intro);
+  const guide = <LessonVoice voice={voice} on={narrationOn} />;
+  const quiz = useGuidedCheck(
+    props,
+    voice,
+    step,
+    setStep,
+    go,
+    <details className="discussion text-left">
+      <summary>Take-home assignment</summary>
+      <p>
+        Research a trait influenced by proteins. How does a gene’s DNA sequence contribute to this
+        trait? How might a change in DNA affect it?
+      </p>
+    </details>,
+  );
+  const dna =
+    position === null || !replacement
+      ? template
+      : template.slice(0, position) + replacement + template.slice(position + 1);
+  const change =
+    position === null
+      ? ''
+      : 'Base ' + (position + 1) + ' · ' + template[position] + ' → ' + replacement;
+  const recordKey = dna + trait + idea.trim();
+  const recorded = saved === recordKey;
+  const labPrompt =
+    round < 6
+      ? challenge(round)
+      : ran
+        ? 'Compare the two runs. What changed and what stayed the same?'
+        : swap;
+  const max = Math.max(props.checkpoint?.unlocked ?? 0, teacherUnlocked
+    ? 4
+    : review < 5
+      ? 0
+      : !started
+        ? 1
+        : !recorded
+          ? 2
+          : linked < 6
+            ? 3
+            : 4);
+  function go(n: number) {
+    if (n === step || (n > max && !(step === 1 && n === 2))) return;
+    if (n === 2) setStarted(true);
+    if (step === 5) quiz.resetScore();
+    setStep(n);
+    voice.read(
+      [
+        review ? facts[review - 1] : intro,
+        predict,
+        labPrompt,
+        clues[linked] ?? summary,
+        quiz.prompt,
+      ][n],
+    );
+    window.scrollTo(0, 0);
+  }
+  function tryAnswer(right: boolean, feedback: string) {
+    if (right) playSuccessSfx();
+    else playErrorSfx();
+    voice.read(feedback);
+    return right;
+  }
+  function pick(value: string) {
+    if (step === 0) {
+      const ok = value === levels[review];
+      if (
+        tryAnswer(
+          ok,
+          ok
+            ? facts[review]
+            : 'Look again. ' + (review ? facts[review - 1] : 'Start with the whole living unit.'),
+        )
+      )
+        setReview(review + 1);
+    } else if (step === 3) {
+      const ok = value === pathway[linked];
+      if (tryAnswer(ok, ok ? (clues[linked + 1] ?? summary) : 'Try again. ' + clues[linked]))
+        setLinked(linked + 1);
+    } else {
+      const ok = value === solutions[round];
+      const hint =
+        round < 3
+          ? 'Match each DNA base to its RNA partner. Use U in place of T.'
+          : 'Find ' + codons[round - 3] + ' on the mRNA chart.';
+      const feedback =
+        round === 5
+          ? 'Amino acids form a chain that folds into a protein. ' + swap
+          : round === 2
+            ? 'The mRNA travels to a ribosome. ' + challenge(3)
+            : 'Correct. ' + challenge(round + 1);
+      if (tryAnswer(ok, ok ? feedback : 'Try again. ' + hint + ' ' + challenge(round)))
+        setRound(round + 1);
+    }
+  }
+  function save() {
+    const rna = transcribeTemplate(dna);
+    const chain = rna.startsWith('AUG') ? translateMrna(rna).proteinChain : [];
+    const [before, after] = examples[trait];
     onAddLabEntry({
       sessionId: 3,
       sessionTitle: session.title,
-      title: `DNA → Protein Run (${traitMode === 'flower' ? 'Hibiscus Flower' : 'Human Iris'})`,
-      originalDna: origSeq,
-      mutatedDna: mutSeq,
-      mrna: mutCodons.join('-'),
-      aminoAcids: mutAAs,
-      traitOrEffect: `Original ${origAAs.join('-')} → Mutated ${mutAAs.join('-')} (${impact.toUpperCase()} change)`,
+      title: traits[trait] + ' · ' + change,
+      originalDna: template,
+      mutatedDna: dna,
+      mrna: splitCodons(rna).join(' '),
+      aminoAcids: chain,
+      traitOrEffect: 'Model: ' + before + ' → ' + (chain.join() === amino.join() ? before : after),
+      notes:
+        'Template DNA 3′ to 5′. Original mRNA 5′ to 3′: ' +
+        codons.join(' ') +
+        ' · ' +
+        amino.join(' – ') +
+        '. ' +
+        (!chain.length ? 'Start codon lost. ' : '') +
+        (idea.trim() ? 'Prediction: ' + idea.trim() : ''),
     });
-    setRecordedCount((c) => c + 1);
-    onCheer('Saved to Recording Table!');
-  };
-
-  const goStep = (s: 1 | 2 | 3 | 4) => {
-    stopSpeaking();
-    setStep(s);
-    if (s > maxStep) setMaxStep(s);
-  };
-
-  const traitSummary = () => {
-    if (!hasMutated) {
-      return traitMode === 'flower'
-        ? { title: 'Vibrant Magenta Hibiscus', detail: 'Active pigment enzyme builds rich pink-magenta petals.', primary: '#EC4899', inner: '#BE185D', accent: '#FDE047' }
-        : { title: 'Warm Amber-Brown Iris', detail: 'Normal melanin-synthesis protein produces rich brown iris pigment.', primary: '#92400E', inner: '#451A03', accent: '#F59E0B' };
-    }
-    if (impact === 'silent') {
-      return traitMode === 'flower'
-        ? { title: 'Still Vibrant Magenta (Silent!)', detail: 'Base changed, yet the amino acid sequence stayed identical (Met-Pro-Glu)!', primary: '#EC4899', inner: '#BE185D', accent: '#FDE047' }
-        : { title: 'Still Amber-Brown Iris (Silent!)', detail: 'Codon redundancy kept the exact same protein and visible eye color.', primary: '#92400E', inner: '#451A03', accent: '#F59E0B' };
-    }
-    if (impact === 'nonsense') {
-      return traitMode === 'flower'
-        ? { title: 'Pure White Petals (Early STOP!)', detail: 'Premature STOP cut the pigment enzyme short — no petal pigment produced.', primary: '#F8FAFC', inner: '#CBD5E1', accent: '#FACC15' }
-        : { title: 'Pale Ice-Blue Iris (Early STOP!)', detail: 'Truncated enzyme stopped melanin production early, yielding a pale iris.', primary: '#7DD3FC', inner: '#0369A1', accent: '#E0F2FE' };
-    }
-    return traitMode === 'flower'
-      ? { title: 'Soft Lavender Blossom (Altered!)', detail: 'One changed amino acid altered enzyme folding, shifting petal color.', primary: '#A78BFA', inner: '#6D28D9', accent: '#FDE047' }
-      : { title: 'Hazel-Emerald Iris (Altered!)', detail: 'Missense amino acid shift slightly modified pigment distribution.', primary: '#10B981', inner: '#065F46', accent: '#FBBF24' };
-  };
-
-  const tv = traitSummary();
-
+    setSaved(recordKey);
+    voice.read('Both runs are in your Lab Log. Trace how a gene can influence a trait.');
+  }
+  function next(n: number, label: string) {
+    return (
+      <button className="lesson-next" onClick={() => go(n)}>
+        {label}
+        <ArrowRight />
+      </button>
+    );
+  }
+  const model = step === 3;
+  const count = model ? linked : review;
+  const order = model ? pathway : levels;
+  const done = count === order.length;
   return (
-    <div className="space-y-4">
-      <SessionStepper
-        labels={session.stepLabels}
-        currentStep={step}
-        maxReachedStep={maxStep}
-        teacherUnlocked={teacherUnlocked}
-        onSelectStep={goStep}
-      />
-
-      {/* STAGE 1: PDF ACTIVITY 2 — CONNECTS OF DNA TO A VISIBLE TRAIT */}
-      {step === 1 && (
-        <div className="wb-card rounded-3xl p-4 sm:p-5 space-y-4">
-          <div>
-            <p className="text-xs font-extrabold text-[#B45309]">Warm-Up Hook · Activity 2</p>
-            <h2 className="text-lg sm:text-xl font-extrabold text-[#241C47]">
-              Connect DNA to a Visible Trait
-            </h2>
-            <p className="text-sm text-[#58507A]">
-              Pick a visible trait, then tap the 6 genetic pathway steps in order to trace how DNA shapes it!
-            </p>
+    <div className="anatomy organization protein">
+      <div className="flex items-center justify-between gap-2">
+        <LessonTitle lesson={props} />
+        <VoiceSwitch on={narrationOn} toggle={onToggleNarration} />
+      </div>
+      <nav aria-label="Lesson activities" className="org-progress">
+        {[...session.stepLabels, 'Check'].map((name, i) => (
+          <button
+            key={name}
+            aria-label={name}
+            disabled={i > max}
+            aria-current={Math.min(step, 4) === i ? 'step' : undefined}
+            onClick={() => go(i)}
+          >
+            {i > max ? (
+              <LockKeyhole size={12} />
+            ) : i < step ? (
+              <CheckCircle2 size={14} />
+            ) : (
+              <b>{i + 1}</b>
+            )}
+            {name}
+          </button>
+        ))}
+      </nav>
+      {(step === 0 || model) && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>{model ? 'From gene to trait' : 'From cell to gene'}</h2>
+            <span>
+              {count} of {order.length}
+            </span>
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            {(['Flower Color', 'Eye Color', 'Hair Texture'] as const).map((tr) => (
+          {!done && (!model || count < 3) ? (
+            <ZoomDiagram
+              mystery
+              zoomIdx={model ? count + 2 : count}
+              level={{ name: order[count] }}
+            />
+          ) : (
+            model && (
+              <div className="protein-map">
+                <TraitArt id={trait} />
+                <div>
+                  <strong>{traits[trait]}</strong>
+                  <p>
+                    {codons.join(' · ')} → {amino.join(' · ')}
+                  </p>
+                </div>
+              </div>
+            )
+          )}
+          <Trail labels={order} count={count} />
+          {guide}
+          {!done ? (
+            <div className="protein-bank">
+              {(model ? tiles : bank).map((label) => (
+                <button
+                  key={label}
+                  disabled={order.slice(0, count).includes(label)}
+                  onClick={() => pick(label)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : model ? (
+            <>
+              {/* Activity 4 */}
+              <label>
+                How does a gene relate to DNA?
+                <GrowingTextarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Add a brief note or use your paper model."
+                />
+              </label>
+              <details className="discussion">
+                <summary>Trace it on paper with a partner</summary>
+                <p>
+                  Label a chromosome, its DNA and a gene. Transcribe {triplets.join(' ')} and use
+                  the codon chart to translate the message. Draw the pathway to your trait.
+                </p>
+                <ol>
+                  <li>How did the mRNA change?</li>
+                  <li>Did the amino acid sequence change?</li>
+                  <li>Did the visible trait change?</li>
+                  <li>What does this suggest about DNA, proteins and traits?</li>
+                </ol>
+              </details>
               <button
-                key={tr}
-                type="button"
+                className="lesson-next"
                 onClick={() => {
-                  playTapSfx();
-                  setHookTrait(tr);
+                  if (note.trim())
+                    onAddLabEntry({
+                      sessionId: 3,
+                      sessionTitle: session.title,
+                      title: 'Sequence-to-trait model',
+                      notes: note.trim(),
+                    });
+                  go(4);
                 }}
-                className={`min-h-[40px] px-3.5 rounded-xl border-2 text-xs font-extrabold ${
-                  hookTrait === tr
-                    ? 'bg-[#FFD23F] border-[#241C47] text-[#241C47] shadow-[0_2px_0_#241C47]'
-                    : 'bg-white border-[#D4CDF0] text-[#58507A]'
-                }`}
               >
-                {tr}
+                {note.trim() ? 'Save note and start check' : 'Start knowledge check'}
+                <ArrowRight />
+              </button>
+            </>
+          ) : (
+            <>
+              <p>
+                Explain how complementary base pairing, genes and proteins connect DNA to a trait.
+                What might happen if a base changes?
+              </p>
+              {next(1, 'Make a prediction')}
+            </>
+          )}
+        </section>
+      )}
+      {step === 1 && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>What shapes a trait?</h2>
+            <span>3 min · Ungraded</span>
+          </div>
+          <div className="protein-bank traits">
+            {traits.map((t, i) => (
+              <button
+                key={t}
+                aria-pressed={i === trait}
+                onClick={() => {
+                  setTrait(i);
+                  voice.read('What role might DNA play in ' + t.toLowerCase() + '?');
+                }}
+              >
+                <TraitArt id={i} />
+                {t}
               </button>
             ))}
           </div>
-
-          {/* Glowing Pathway Chain */}
-          <div className="rounded-2xl bg-[#FAF9FF] border-2 border-[#241C47] p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {PATHWAY_ORDER.map((_, idx) => {
-                const val = pathwayPlaced[idx];
-                return (
-                  <React.Fragment key={idx}>
-                    <div
-                      className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold flex items-center gap-1 ${
-                        val
-                          ? 'bg-[#DCFCE7] border-[#0F8F55] text-[#14532D]'
-                          : 'bg-white border-dashed border-[#A599D6] text-[#94A3B8]'
-                      }`}
-                    >
-                      <span>{idx + 1}.</span>
-                      <span>{val ?? '???'}</span>
-                    </div>
-                    {idx < PATHWAY_ORDER.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-[#58507A]" />}
-                  </React.Fragment>
-                );
-              })}
-            </div>
-            <p className="text-xs font-bold text-[#241C47]">{pathwayMsg}</p>
-          </div>
-
-          {/* Shuffled Pathway Tiles */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {PATHWAY_SHUFFLED.map((tile) => {
-              const used = pathwayPlaced.includes(tile);
-              return (
-                <button
-                  key={tile}
-                  type="button"
-                  disabled={used}
-                  onClick={() => pickPathwayTile(tile)}
-                  className={`min-h-[46px] px-3 py-2 rounded-2xl border-2 border-[#241C47] font-extrabold text-sm ${
-                    used
-                      ? 'bg-[#EDE9FE] text-[#58507A] opacity-55'
-                      : 'bg-white hover:bg-[#FFD23F] shadow-[0_3px_0_#241C47]'
-                  }`}
-                >
-                  {used ? `✓ ${tile}` : tile}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            disabled={!pathwayDone && !teacherUnlocked}
-            onClick={() => goStep(2)}
-            className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-          >
-            {pathwayDone || teacherUnlocked
-              ? 'Next: Run the Ribosome Pipeline'
-              : `Connect all 6 steps (${pathwayPlaced.length}/6) to continue`}
-          </button>
-        </div>
+          {guide}
+          <label>
+            My prediction
+            <GrowingTextarea
+              rows={3}
+              value={idea}
+              onChange={(e) => setIdeas(ideas.map((v, i) => (i === trait ? e.target.value : v)))}
+              placeholder={'I think DNA affects ' + traits[trait].toLowerCase() + ' because…'}
+            />
+          </label>
+          <p>
+            Work independently for about three minutes. What does DNA do in your model?
+            What are you unsure about? Share your model if you like. You can also write on paper.
+          </p>
+          {next(2, 'Start the simulation')}
+        </section>
       )}
-
-      {/* STAGE 2: ANIMATED NUCLEUS-TO-RIBOSOME MOLECULAR PIPELINE */}
       {step === 2 && (
-        <div className="wb-card rounded-3xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-extrabold text-[#B45309]">Explore · Activity 3: Transcription &amp; Translation</p>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#241C47]">
-                Nucleus → Ribosome Protein Pipeline
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenCodonChart('AUG')}
-              className="min-h-[40px] px-3 rounded-xl border-2 border-[#241C47] bg-[#FFD23F] text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <BookOpen className="w-4 h-4" />
-              Codon Chart
-            </button>
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>
+              {round < 3
+                ? 'Transcription'
+                : round < 6
+                  ? 'Translation'
+                  : ran
+                    ? 'Compare the runs'
+                    : 'Change one base'}
+            </h2>
+            <span>
+              {round < 6 ? 'Run 1 · ' + ((round % 3) + 1) + ' of 3' : 'Run 2 · ' + traits[trait]}
+            </span>
           </div>
-
-          {/* High-Detail Animated Nucleus-to-Ribosome Diagram */}
-          <div className="bg-[#0F172A] border-2 border-[#241C47] rounded-2xl p-2.5">
-            <svg
-              viewBox="0 0 600 220"
-              className="w-full h-auto max-h-[245px]"
-              role="img"
-              aria-label="Nucleus transcription and Cytoplasm ribosome translation diagram"
-            >
-              {/* Nucleus compartment (left) */}
-              <rect x="10" y="12" width="235" height="196" rx="22" fill="#312E81" stroke="#818CF8" strokeWidth="3" strokeDasharray="8 5" />
-              <text x="128" y="34" textAnchor="middle" fontSize="11" fontWeight="900" fill="#C7D2FE">
-                NUCLEUS · TRANSCRIPTION
-              </text>
-
-              {/* DNA Template Strand */}
-              <line x1="28" y1="84" x2="225" y2="84" stroke="#A78BFA" strokeWidth="5" strokeLinecap="round" />
-              <text x="28" y="72" fontSize="10" fontWeight="800" fill="#E0E7FF">DNA 3&apos; → 5&apos; Template</text>
-              {ORIGINAL_TEMPLATE.map((b, i) => (
-                <g key={i}>
-                  <rect x={30 + i * 21} y="88" width="17" height="20" rx="4" fill={DNA_BASE_INFO[b].color} />
-                  <text x={38.5 + i * 21} y="102" textAnchor="middle" fontSize="10" fontWeight="900" fill="#0F172A">{b}</text>
-                </g>
-              ))}
-
-              {/* RNA Polymerase bubble */}
-              <ellipse cx="128" cy="126" rx="42" ry="18" fill={transcribed ? '#22C58B' : '#F59E0B'} opacity="0.28" stroke={transcribed ? '#4ADE80' : '#FBBF24'} strokeWidth="2" />
-              <text x="128" y="130" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#FEF08A">
-                RNA Polymerase
-              </text>
-
-              {/* Transcribed mRNA emerging out nuclear pore */}
-              <line
-                x1="28"
-                y1="164"
-                x2={transcribed ? 570 : 128}
-                y2="164"
-                stroke="#38BDF8"
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeDasharray={transcribed ? undefined : '6 6'}
-              />
-              {transcribed &&
-                origMrna.split('').map((b, i) => (
-                  <g key={i}>
-                    <rect x={30 + i * 21} y="148" width="17" height="20" rx="4" fill="#38BDF8" stroke="#0F172A" strokeWidth="1" />
-                    <text x={38.5 + i * 21} y="162" textAnchor="middle" fontSize="10" fontWeight="900" fill="#0F172A">{b}</text>
-                  </g>
-                ))}
-
-              {/* Cytoplasm + Ribosome compartment (right) */}
-              <rect x="260" y="12" width="330" height="196" rx="22" fill="#1E293B" stroke="#38BDF8" strokeWidth="2.5" />
-              <text x="425" y="34" textAnchor="middle" fontSize="11" fontWeight="900" fill="#7DD3FC">
-                CYTOPLASM · RIBOSOME TRANSLATION
-              </text>
-
-              {/* Large & Small Ribosome Subunits */}
-              <path d="M 308 138 C 308 66, 542 66, 542 138 Z" fill="#475569" stroke="#94A3B8" strokeWidth="2.5" />
-              <rect x="318" y="146" width="214" height="36" rx="18" fill="#334155" stroke="#94A3B8" strokeWidth="2.5" />
-
-              {/* 3 Codon docking slots + tRNA + Amino Acid Chain */}
-              {CODON_CHALLENGES.map((ch, idx) => {
-                const cx = 362 + idx * 63;
-                const matched = !!translatedCodons[idx];
-                const beadColors = ['#FFD23F', '#FF4FA3', '#22C58B'];
-                return (
-                  <g key={ch.codon}>
-                    {/* mRNA codon box inside ribosome */}
-                    <rect x={cx - 24} y="152" width="48" height="24" rx="6" fill={transcribed ? '#0EA5E9' : '#1E293B'} stroke="#E0F2FE" strokeWidth="1.5" />
-                    <text x={cx} y="168" textAnchor="middle" fontSize="11" fontWeight="900" fontFamily="monospace" fill="#FFFFFF">
-                      {transcribed ? ch.codon : '---'}
-                    </text>
-
-                    {/* tRNA cloverleaf & amino acid bead */}
-                    {matched && (
-                      <g className="animate-wb-pop">
-                        <path d={`M ${cx} 148 L ${cx} 114`} stroke="#F472B6" strokeWidth="4" strokeLinecap="round" />
-                        <rect x={cx - 18} y="120" width="36" height="16" rx="5" fill="#FCE7F3" stroke="#DB2777" strokeWidth="1.5" />
-                        <text x={cx} y="131" textAnchor="middle" fontSize="9" fontWeight="900" fontFamily="monospace" fill="#831843">
-                          {ch.anticodon}
-                        </text>
-                        <circle cx={cx} cy="96" r="16" fill={beadColors[idx]} stroke="#0F172A" strokeWidth="2.5" />
-                        <text x={cx} y="100" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#0F172A">
-                          {ch.correct}
-                        </text>
-                        {idx > 0 && translatedCodons[idx - 1] && (
-                          <line x1={cx - 47} y1="96" x2={cx - 16} y2="96" stroke="#FEF08A" strokeWidth="4" />
-                        )}
-                      </g>
-                    )}
-                  </g>
-                );
-              })}
-
-              <text x="425" y="198" textAnchor="middle" fontSize="10" fontWeight="800" fill="#CBD5E1">
-                {ribosomeDone ? 'Polypeptide Chain Ready: Met – Pro – Glu' : 'Rule: A→U · T→A · C→G · G→C'}
-              </text>
-            </svg>
-          </div>
-
-          <div className="rounded-2xl bg-[#FAF9FF] border-2 border-[#241C47] p-3 text-sm font-bold text-[#241C47]">
-            {ribosomeFeedback}
-          </div>
-
-          {!transcribed ? (
-            <button
-              type="button"
-              onClick={runTranscription}
-              className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#2FA8FF] text-white font-extrabold text-base flex items-center justify-center gap-2"
-            >
-              <Dna className="w-5 h-5" />
-              Step A: Transcribe DNA (TAC-GGA-CTT) → mRNA
-            </button>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-xs font-extrabold text-[#241C47]">
-                Step B: Match each mRNA codon to its amino acid (check the Codon Chart if needed):
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {CODON_CHALLENGES.map((ch, idx) => {
-                  const solved = !!translatedCodons[idx];
-                  return (
-                    <div
-                      key={ch.codon}
-                      className={`rounded-2xl border-2 p-3 space-y-2 ${
-                        solved ? 'bg-[#DCFCE7] border-[#0F8F55]' : 'bg-white border-[#241C47]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono font-extrabold text-sm text-[#241C47]">
-                          Codon {idx + 1}: {ch.codon}
-                        </span>
-                        {solved && <CheckCircle2 className="w-4 h-4 text-[#0F8F55]" />}
-                      </div>
-                      <p className="text-[11px] font-semibold text-[#58507A]">
-                        tRNA anticodon: <span className="font-mono font-bold">{ch.anticodon}</span>
-                      </p>
-                      <div className="grid grid-cols-3 gap-1">
-                        {ch.options.map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            disabled={solved}
-                            onClick={() => pickCodonMatch(idx, opt)}
-                            className={`min-h-[38px] rounded-xl border-2 font-extrabold text-xs ${
-                              solved && opt === ch.correct
-                                ? 'bg-[#22C58B] border-[#0F8F55] text-white'
-                                : 'bg-[#FAF9FF] border-[#241C47] text-[#241C47] hover:bg-[#FFD23F]'
-                            }`}
-                          >
-                            {opt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <button
-            type="button"
-            disabled={!ribosomeDone && !teacherUnlocked}
-            onClick={() => goStep(3)}
-            className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-          >
-            {ribosomeDone || teacherUnlocked
-              ? 'Next: Mutate 1 Base & Record Effect'
-              : `Translate all 3 codons (${translatedCount}/3) to continue`}
-          </button>
-        </div>
-      )}
-
-      {/* STAGE 3: 1-BASE MUTATION TEST + HIGH-DETAIL TRAIT VISUAL + RECORDING TABLE */}
-      {step === 3 && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-7 wb-card rounded-3xl p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-extrabold text-[#D91C79]">Elaborate · Run 1 vs. Run 2</p>
-                <h2 className="text-lg font-extrabold text-[#241C47]">Test a 1-Base Mutation</h2>
-              </div>
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onOpenCodonChart(mutCodons[1] || 'CCU')}
-                  className="min-h-[38px] px-2.5 rounded-xl border-2 border-[#241C47] bg-[#FFD23F] text-xs font-extrabold flex items-center gap-1"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  Chart
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setMutatedBases([...ORIGINAL_TEMPLATE]);
-                    setActiveIdx(null);
-                  }}
-                  className="min-h-[38px] px-2.5 rounded-xl border-2 border-[#241C47] bg-white text-xs font-bold flex items-center gap-1"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reset
-                </button>
-              </div>
-            </div>
-
-            <p className="text-xs text-[#58507A]">
-              Tap any DNA base tile below to swap it! Hint: try changing base #6 (<span className="font-mono font-bold">A→G</span> for a <strong>silent</strong> change) vs. base #7 (<span className="font-mono font-bold">C→A</span> for an early <strong>STOP</strong>!).
-            </p>
-
-            {/* Editable 9-base Template Strand */}
-            <div className="grid grid-cols-9 gap-1 sm:gap-1.5">
-              {mutatedBases.map((b, i) => {
-                const changed = b !== ORIGINAL_TEMPLATE[i];
-                const selected = activeIdx === i;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => {
-                      playTapSfx();
-                      setActiveIdx(selected ? null : i);
-                    }}
-                    className={`min-h-[48px] rounded-xl border-2 font-mono font-extrabold text-sm sm:text-base flex flex-col items-center justify-center transition-transform active:scale-95 ${
-                      selected
-                        ? 'border-[#241C47] ring-2 ring-[#FF4FA3] scale-105'
-                        : changed
-                        ? 'border-[#D91C79] ring-2 ring-[#FFD23F]'
-                        : 'border-[#241C47]'
-                    }`}
-                    style={{ backgroundColor: DNA_BASE_INFO[b].color }}
-                    aria-label={`DNA base ${i + 1}: ${b}`}
-                  >
-                    <span>{b}</span>
-                    <span className="text-[9px] font-sans opacity-75">#{i + 1}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {activeIdx !== null && (
-              <div className="rounded-2xl bg-[#FFF0F7] border-2 border-[#241C47] p-3 flex flex-wrap items-center justify-between gap-2 animate-wb-pop">
-                <span className="text-xs font-extrabold text-[#241C47]">
-                  Replace Base #{activeIdx + 1} ({mutatedBases[activeIdx]}):
-                </span>
-                <div className="flex gap-1.5">
-                  {ALL_BASES.map((baseOpt) => (
-                    <button
-                      key={baseOpt}
-                      type="button"
-                      onClick={() => setBaseAt(activeIdx, baseOpt)}
-                      className="min-w-[44px] min-h-[42px] rounded-xl border-2 border-[#241C47] font-mono font-extrabold text-sm"
-                      style={{ backgroundColor: DNA_BASE_INFO[baseOpt].color }}
-                    >
-                      {baseOpt}
-                    </button>
+          {round < 6 ? (
+            <>
+              <div className="protein-board">
+                <strong>DNA template · 3′ → 5′</strong>
+                <div>
+                  {triplets.map((t, i) => (
+                    <b key={i} data-active={round === i}>
+                      {t}
+                    </b>
+                  ))}
+                </div>
+                <strong>mRNA · 5′ → 3′</strong>
+                <div>
+                  {codons.map((c, i) => (
+                    <b key={i} data-active={round === i + 3} data-filled={round > i}>
+                      {round > i ? c : '···'}
+                    </b>
+                  ))}
+                </div>
+                <strong>Amino acid chain</strong>
+                <div>
+                  {amino.map((a, i) => (
+                    <b key={i} data-filled={round > i + 3}>
+                      {round > i + 3 ? a : '—'}
+                    </b>
                   ))}
                 </div>
               </div>
-            )}
-
-            {/* PDF Activity 3 Live Recording Table */}
-            <div className="overflow-x-auto border-2 border-[#241C47] rounded-2xl">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-[#EDE9FE] border-b-2 border-[#241C47] text-[#241C47]">
-                    <th className="p-2 font-extrabold">Run</th>
-                    <th className="p-2 font-extrabold">DNA</th>
-                    <th className="p-2 font-extrabold">mRNA Codons</th>
-                    <th className="p-2 font-extrabold">Amino Acids</th>
-                  </tr>
-                </thead>
-                <tbody className="font-mono bg-white">
-                  <tr className="border-b border-[#EDE9FE]">
-                    <td className="p-2 font-sans font-extrabold text-[#58507A]">Run 1 (Orig)</td>
-                    <td className="p-2 font-bold">{origSeq}</td>
-                    <td className="p-2">{origCodons.join(' | ')}</td>
-                    <td className="p-2 font-sans font-bold text-[#0F8F55]">{origAAs.join(' – ')}</td>
-                  </tr>
-                  <tr className={hasMutated ? 'bg-[#FFF7ED]' : ''}>
-                    <td className="p-2 font-sans font-extrabold text-[#D91C79]">Run 2 (Edit)</td>
-                    <td className="p-2 font-bold">{mutSeq}</td>
-                    <td className="p-2">{mutCodons.join(' | ')}</td>
-                    <td className="p-2 font-sans font-bold text-[#241C47]">
-                      {mutAAs.map((aa, i) => (
-                        <span key={i} className={aa !== origAAs[i] ? 'text-[#D91C79] underline' : ''}>
-                          {i > 0 ? ' – ' : ''}{aa}
-                        </span>
-                      ))}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div className="rounded-xl bg-[#FAF9FF] border border-[#D4CDF0] p-2.5 text-xs font-bold text-[#241C47]">
-              Outcome Classification:{' '}
-              <span className="uppercase text-[#D91C79]">
-                {!hasMutated ? 'Original (Unchanged)' : impact}
-              </span>
-              {' · '}
-              {mutCodons.map((c) => `${c}=${CODON_TABLE[c]?.short ?? '?'}`).join(', ')}
-            </div>
-          </div>
-
-          {/* Right Column: High-Detail Botanical Hibiscus / Layered Human Iris Macro Visual */}
-          <div className="lg:col-span-5 wb-card rounded-3xl p-4 sm:p-5 space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-base font-extrabold text-[#241C47]">Visible Trait Outcome</h3>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  onClick={() => setTraitMode('flower')}
-                  className={`min-h-[36px] px-2.5 rounded-xl border-2 text-xs font-extrabold ${
-                    traitMode === 'flower' ? 'bg-[#FFD23F] border-[#241C47]' : 'bg-white border-[#D4CDF0]'
-                  }`}
-                >
-                  Hibiscus
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTraitMode('eye')}
-                  className={`min-h-[36px] px-2.5 rounded-xl border-2 text-xs font-extrabold ${
-                    traitMode === 'eye' ? 'bg-[#FFD23F] border-[#241C47]' : 'bg-white border-[#D4CDF0]'
-                  }`}
-                >
-                  Eye Iris
-                </button>
+              {guide}
+              <div className="protein-bank">
+                {questions[round].map((v) => (
+                  <button key={v} onClick={() => pick(v)}>
+                    {v}
+                  </button>
+                ))}
               </div>
-            </div>
-
-            <div className="rounded-2xl bg-[#EEF6FF] border-2 border-[#241C47] p-3 text-center space-y-2">
-              <svg viewBox="0 0 220 150" className="w-full h-auto max-h-[155px] mx-auto" role="img" aria-label={tv.title}>
-                {traitMode === 'flower' ? (
-                  <g>
-                    {/* Stem & lush leaves */}
-                    <path d="M 110 85 Q 110 120 108 145" stroke="#15803D" strokeWidth="6" strokeLinecap="round" fill="none" />
-                    <ellipse cx="80" cy="120" rx="22" ry="10" transform="rotate(-24 80 120)" fill="#22C58B" stroke="#14532D" strokeWidth="2" />
-                    <ellipse cx="140" cy="122" rx="22" ry="10" transform="rotate(24 140 122)" fill="#22C58B" stroke="#14532D" strokeWidth="2" />
-                    {/* 5 Sculpted Hibiscus Petals with veins */}
-                    {[0, 72, 144, 216, 288].map((deg) => (
-                      <g key={deg} transform={`translate(110 72) rotate(${deg})`}>
-                        <path
-                          d="M 0 0 C -22 -14, -26 -46, 0 -54 C 26 -46, 22 -14, 0 0 Z"
-                          fill={tv.primary}
-                          stroke="#241C47"
-                          strokeWidth="2.2"
-                        />
-                        <path d="M 0 -6 L 0 -38" stroke={tv.inner} strokeWidth="2" opacity="0.45" strokeLinecap="round" />
-                      </g>
-                    ))}
-                    <circle cx="110" cy="72" r="14" fill={tv.inner} stroke="#241C47" strokeWidth="2" />
-                    <circle cx="110" cy="72" r="7" fill={tv.accent} />
-                  </g>
-                ) : (
-                  <g>
-                    {/* Layered Human Eye & Fibrous Iris */}
-                    <path
-                      d="M 24 75 Q 110 14 196 75 Q 110 136 24 75 Z"
-                      fill="#FFFFFF"
-                      stroke="#241C47"
-                      strokeWidth="3.5"
-                    />
-                    <circle cx="110" cy="75" r="38" fill={tv.primary} stroke="#241C47" strokeWidth="2.5" />
-                    <circle cx="110" cy="75" r="28" fill="none" stroke={tv.accent} strokeWidth="3" strokeDasharray="3 5" opacity="0.7" />
-                    <circle cx="110" cy="75" r="18" fill={tv.inner} />
-                    <circle cx="110" cy="75" r="13" fill="#0F172A" />
-                    <circle cx="99" cy="64" r="5" fill="#FFFFFF" opacity="0.9" />
-                    <circle cx="120" cy="83" r="2.5" fill="#FFFFFF" opacity="0.7" />
-                  </g>
-                )}
-              </svg>
-              <p className="font-extrabold text-sm text-[#241C47]">{tv.title}</p>
-              <p className="text-xs text-[#58507A] leading-snug">{tv.detail}</p>
-            </div>
-
-            <div className="flex gap-2">
+              {round < 3 ? (
+                <p>
+                  <b>Pairing key</b>　A → U　T → A　C → G　G → C
+                </p>
+              ) : (
+                <button
+                  className="protein-secondary"
+                  onClick={() => {
+                    voice.stop();
+                    props.onOpenCodonChart(codons[round - 3]);
+                  }}
+                >
+                  <BookOpen size={16} />
+                  Open codon chart
+                </button>
+              )}
+              <details className="discussion">
+                <summary>Work in pairs · {traits[trait]}</summary>
+                <p>
+                  One person operates the model while the other records the DNA template, mRNA
+                  triplets and amino acids in order. Swap roles for run two. A coding strand would
+                  match mRNA except for T in place of U.
+                </p>
+              </details>
+            </>
+          ) : ran ? (
+            <>
+              <strong>{change}</strong>
+              <Results dna={dna} trait={trait} />
+              {guide}
+              {recorded ? (
+                next(3, 'Build the pathway')
+              ) : (
+                <button className="lesson-next" onClick={save}>
+                  <Save />
+                  Save both runs to Lab Log
+                </button>
+              )}
               <button
-                type="button"
-                onClick={saveComparison}
-                disabled={!hasMutated}
-                className="wb-btn flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-[#2FA8FF] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5"
+                className="protein-secondary"
+                onClick={() => {
+                  setRan(false);
+                  setPosition(null);
+                  setReplacement('');
+                  voice.read(swap);
+                }}
               >
-                <Save className="w-4 h-4" />
-                {recordedCount > 0 ? `Recorded (${recordedCount})` : 'Save to Lab Log'}
+                Try another change
               </button>
-              <button
-                type="button"
-                onClick={() => speakText(`${tv.title}. ${tv.detail}`, true)}
-                aria-label="Listen to trait explanation"
-                className="min-w-[44px] min-h-[44px] rounded-xl border-2 border-[#241C47] bg-[#FFD23F] flex items-center justify-center shrink-0"
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              disabled={!hasMutated && !teacherUnlocked}
-              onClick={() => goStep(4)}
-              className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-            >
-              {hasMutated || teacherUnlocked
-                ? 'Next: Check Your Understanding'
-                : 'Mutate at least 1 base above to continue'}
-            </button>
-          </div>
-        </div>
+            </>
+          ) : (
+            <>
+              <div className="protein-map">
+                <TraitArt id={trait} />
+                <div>
+                  <strong>Original · {examples[trait][0]}</strong>
+                  <p>
+                    {codons.join(' · ')} → {amino.join(' · ')}
+                  </p>
+                </div>
+              </div>
+              {guide}
+              <strong>DNA template · 3′ → 5′</strong>
+              <div className="protein-bases">
+                {template.split('').map((v, i) => (
+                  <button
+                    key={i}
+                    aria-label={'Base ' + (i + 1) + ' ' + v}
+                    aria-pressed={position === i}
+                    onClick={() => {
+                      setPosition(i);
+                      setReplacement('');
+                      voice.read('Choose a replacement for base ' + (i + 1) + '.');
+                    }}
+                  >
+                    {v}
+                    <small>{i + 1}</small>
+                  </button>
+                ))}
+              </div>
+              {position !== null && (
+                <>
+                  <div className="protein-bank">
+                    {bases
+                      .filter((v) => v !== template[position])
+                      .map((v) => (
+                        <button
+                          key={v}
+                          aria-pressed={replacement === v}
+                          onClick={() => {
+                            setReplacement(v);
+                            voice.read(
+                              'Replace ' +
+                                template[position] +
+                                ' with ' +
+                                v +
+                                ' at position ' +
+                                (position + 1) +
+                                '.',
+                            );
+                          }}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                  </div>
+                  {replacement && (
+                    <button
+                      className="lesson-next"
+                      onClick={() => {
+                        setRan(true);
+                        voice.read('Compare the two runs. What changed and what stayed the same?');
+                        window.scrollTo(0, 0);
+                      }}
+                    >
+                      Run simulation <ArrowRight />
+                    </button>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </section>
       )}
-
-      {/* STAGE 4: EVALUATE QUIZ */}
-      {step === 4 && (
-        <div className="wb-card rounded-3xl p-4 sm:p-5">
-          <QuizPanel
-            questions={session.quiz}
-            sessionNumber={3}
-            onCheer={onCheer}
-            onComplete={() => {
-              playCelebrationSfx();
-              onSessionComplete(3);
-              setStep(5);
-            }}
-          />
-        </div>
-      )}
-
-      {/* STAGE 5: COMPLETION */}
-      {step === 5 && (
-        <div className="wb-card rounded-3xl p-6 text-center space-y-3 animate-wb-pop">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#FFD23F] border-2 border-[#241C47] mx-auto">
-            <Sparkles className="w-7 h-7 text-[#241C47]" />
-          </div>
-          <h2 className="text-2xl font-extrabold text-[#241C47]">Session 3 Complete!</h2>
-          <p className="text-sm text-[#58507A] max-w-md mx-auto">
-            You traced DNA → mRNA → Protein → Visible Trait and tested real codon mutations! Session 4: DNA Replication Lab is now unlocked.
-          </p>
-          <p className="text-xs font-semibold text-[#241C47] bg-[#EEF6FF] border border-[#BFDBFE] rounded-xl p-3 max-w-md mx-auto">
-            Think about it: {session.thinkPrompt}
-          </p>
-          <button
-            type="button"
-            onClick={onBackToHub}
-            className="wb-btn min-h-[48px] px-6 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-          >
-            Back to Sessions
-          </button>
-        </div>
-      )}
+      {quiz.content}
     </div>
   );
-};
+}

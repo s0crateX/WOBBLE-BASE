@@ -1,978 +1,992 @@
-import React, { useMemo, useState } from 'react';
+import { GrowingTextarea } from '../components/GrowingTextarea';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
-  BookOpen,
+  Baby,
+  Cat,
   CheckCircle2,
-  FlaskConical,
+  LockKeyhole,
+  ShoppingCart,
+  Sprout,
+  Sun,
+  Pencil,
+  BookOpen,
+  ArrowUp,
+  ArrowLeftRight,
   Plus,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-  Volume2,
+  Minus,
+  Dna,
 } from 'lucide-react';
+import { LessonVoice, LessonTitle, VoiceSwitch, type Voice } from '../components/LessonVoice';
+import { useLessonVoice } from '../hooks/useLessonVoice';
+import { useGuidedCheck } from '../components/GuidedCheck';
+import { playSuccessSfx, playErrorSfx } from '../lib/audio';
+import { shuffled, shuffleQuiz } from '../lib/shuffle';
+import { original, kinds, editCopy, sequenceFeedback, type Edit } from '../lib/mutationLesson';
 import type { SessionComponentProps } from './types';
-import {
-  DNA_BASE_INFO,
-  analyzePointMutation,
-  type DnaBase,
-} from '../lib/genetics';
-import { playErrorSfx, playSuccessSfx, playTapSfx, speakText } from '../lib/audio';
-import { QuizPanel, SessionStepper } from '../components/SharedUI';
+import './anatomy.css';
+import './organization.css';
+import './mutations.css';
 
-const ORIGINAL_SEQ = 'ATCGGA';
-const BASES: DnaBase[] = ['A', 'T', 'C', 'G'];
-
-type CopyMode = 'substitution' | 'insertion' | 'deletion';
-
-// PDF Activity 2: "Spot the Change!" Word Code Hook
-const WORD_HOOK_ITEMS: {
-  id: string;
-  before: string;
-  after: string;
-  changeLabel: string;
-  answer: CopyMode;
-  explain: string;
-}[] = [
-  {
-    id: 'w1',
-    before: 'S U N',
-    after: 'S O N',
-    changeLabel: 'U swapped to O (still 3 letters)',
-    answer: 'substitution',
-    explain: 'Swapping one letter for another is just like a DNA Substitution!',
-  },
-  {
-    id: 'w2',
-    before: 'C A T',
-    after: 'C A R T',
-    changeLabel: 'Extra R squeezed in (3 → 4 letters)',
-    answer: 'insertion',
-    explain: 'Adding an extra letter is just like a DNA Insertion!',
-  },
-  {
-    id: 'w3',
-    before: 'P L A N T',
-    after: 'P A N T',
-    changeLabel: 'Letter L removed (5 → 4 letters)',
-    answer: 'deletion',
-    explain: 'Removing a letter is just like a DNA Deletion!',
-  },
+const review = [
+  [
+    'Before a cell divides, DNA makes a ____ of itself.',
+    'Copy',
+    'Think about how each new cell gets the same instructions.',
+    'Replication makes a copy of the DNA before division.',
+  ],
+  [
+    'The enzyme that unzips the two DNA strands is ____.',
+    'Helicase',
+    'Which enzyme separates the strands at the fork?',
+    'Helicase separates the two strands of DNA.',
+  ],
+  [
+    'In DNA, adenine always pairs with ____.',
+    'Thymine',
+    'Remember the A–T base pair.',
+    'Adenine pairs with thymine in DNA.',
+  ],
+  [
+    'Each new DNA molecule has one old strand and one ____ strand.',
+    'New',
+    'The original strand serves as a template.',
+    'Each copy keeps one original strand and one new strand.',
+  ],
+  [
+    'If DNA is copied the wrong way, a ____ may happen.',
+    'Mutation',
+    'What do we call a change in the DNA sequence?',
+    'A copying error that remains in the DNA can become a mutation.',
+  ],
 ];
-
-// PDF Activity 3 Step 1: 4 Tap-to-Learn Concept Cards
-const CONCEPT_CARDS = [
-  {
-    id: 'mutation',
-    title: 'Mutation',
-    summary: 'Any change in the DNA sequence of bases (A, T, C, G) or in a chromosome.',
-    color: '#EDE9FE',
-  },
-  {
-    id: 'substitution',
-    title: 'Substitution',
-    summary: 'One DNA base is SWAPPED for another. Total base count stays the same!',
-    color: '#FEF3C7',
-  },
-  {
-    id: 'insertion',
-    title: 'Insertion',
-    summary: 'One or more extra bases are ADDED, increasing base count & shifting codons (frameshift).',
-    color: '#E0F2FE',
-  },
-  {
-    id: 'deletion',
-    title: 'Deletion',
-    summary: 'One or more bases are REMOVED, shortening the sequence & shifting codons (frameshift).',
-    color: '#FCE7F3',
-  },
+const words = [
+  ['SUN', 'SON', 'U became O. Both words have three letters.'],
+  ['CAT', 'CART', 'Adding R made a four-letter word.'],
+  ['PLANT', 'PANT', 'Removing L left four letters.'],
 ];
-
-interface IdentifyCase {
-  id: string;
-  original: string;
-  mutated: string;
-  answer: CopyMode;
-  hint: string;
-  explanation: string;
+const actions = ['Swapped a letter', 'Added a letter', 'Removed a letter'];
+const cases = [
+  [original, 'ATGGGA', 0, 'C became G at position 3. Both sequences have six bases.'],
+  [original, 'ATCAGGA', 1, 'An extra A at position 4 brings the total to seven bases.'],
+  [original, 'ATGGA', 2, 'Removing C at position 3 leaves five bases.'],
+  ['GAG', 'GTG', 0, 'Only the middle base changed. The length stayed the same.'],
+  ['CTAGCT', 'CTAGCCT', 1, 'One extra C increased the length from six to seven.'],
+] as const;
+const cards = [
+  [
+    'Mutation',
+    'A change in DNA or chromosomes. Copying errors, radiation such as UV light, certain chemicals and some viruses can cause mutations.',
+  ],
+  [
+    'Substitution',
+    'One base replaces another. The count stays the same. The effect depends on where the change occurs.',
+  ],
+  [
+    'Insertion',
+    'One extra base joins the sequence. In a coding region this can shift how the next groups of three are read.',
+  ],
+  [
+    'Deletion',
+    'One base is removed. This can also shift the reading frame and change later codons.',
+  ],
+];
+const cardIntro =
+  'Work in pairs. Tap all four cards to explore mutations before building your copies.';
+const buildIntro = 'Tap the base cards in order to build the original sequence. A T C G G A.';
+const instructions = [
+  'Select a base, then replace it with a different one. Keep six bases.',
+  'Choose the arrow where you want to add a base. Then choose a letter.',
+  'Select one base to remove. Your copy will have five bases.',
+];
+const compare = 'Compare the three copies. Which changes affected the number of bases?';
+const scientist =
+  'A single letter changed in a gene, from GAG to GTG. Red blood cells changed shape. Is this small change worth studying? Why or why not?';
+const starters = [
+  'As a scientist, I think this change is worth studying because',
+  'A small change in DNA matters because',
+];
+const discuss = [
+  'How did the sequence change in each copy?',
+  'Which changes affected the number of bases? Which did not?',
+  'Did you correct an answer after checking it? What did you change?',
+  'Think of the word pairs. How could one change affect the instructions in DNA?',
+];
+function activity(
+  prompt: string,
+  options: readonly string[],
+  answerIndex: number,
+  hint: string,
+  explanation: string,
+) {
+  return { prompt, options: [...options], answerIndex, hint, explanation };
 }
+const reviewQuestions = review.map(([prompt, , hint, explanation], i) =>
+  activity(
+    prompt,
+    review.map((r) => r[1]),
+    i,
+    hint,
+    explanation,
+  ),
+);
+const wordQuestions = words.map(([a, b, why], i) =>
+  activity(
+    'Compare ' + a.split('').join(' ') + ' and ' + b.split('').join(' ') + '. What changed?',
+    actions,
+    i,
+    'Count the letters, then compare their positions.',
+    why,
+  ),
+);
+const identifyQuestions = cases.map(([a, b, i, why]) =>
+  activity(
+    a.split('').join(' ') + ' changes to ' + b.split('').join(' ') + '. Which mutation is it?',
+    kinds,
+    i,
+    'Count both sequences. If they have the same length, look for a replacement.',
+    why,
+  ),
+);
 
-const IDENTIFY_CASES: IdentifyCase[] = [
-  {
-    id: 'i1',
-    original: 'A T C G G A',
-    mutated: 'A T G G G A',
-    answer: 'substitution',
-    hint: 'Count the letters: both have 6 bases, and base #3 changed from C to G.',
-    explanation: 'Substitution — C was swapped for G while total base count stayed 6.',
-  },
-  {
-    id: 'i2',
-    original: 'A T C G G A',
-    mutated: 'A T C A G G A',
-    answer: 'insertion',
-    hint: 'Count the letters: 6 became 7 because an extra A squeezed in.',
-    explanation: 'Insertion — adding A increased the length from 6 to 7 and shifted later codons.',
-  },
-  {
-    id: 'i3',
-    original: 'A T C G G A',
-    mutated: 'A T G G A',
-    answer: 'deletion',
-    hint: 'Count the letters: 6 dropped to 5 because C disappeared.',
-    explanation: 'Deletion — removing C shortened the sequence to 5 bases (frameshift!).',
-  },
-  {
-    id: 'i4',
-    original: 'G A G',
-    mutated: 'G T G',
-    answer: 'substitution',
-    hint: 'This is the real sickle cell change: A swapped for T, still 3 bases.',
-    explanation: 'Substitution — the classic sickle cell mutation swaps A to T inside the GAG codon.',
-  },
-  {
-    id: 'i5',
-    original: 'C T A G C T',
-    mutated: 'C T A G C C T',
-    answer: 'insertion',
-    hint: '6 bases grew into 7 bases — an extra C was added near the end.',
-    explanation: 'Insertion — inserting one extra C shifted the sequence length from 6 to 7.',
-  },
-];
-
-// Exact PDF Activity 4 ("I am a Scientist") starters
-const SCIENTIST_STARTERS = [
-  'As a scientist, I think this single-base change (GAG → GTG) is worth studying because...',
-  'A small change in DNA matters because...',
-];
-
-function groupTriplets(seq: string): string {
-  const chunks: string[] = [];
-  for (let i = 0; i < seq.length; i += 3) {
-    chunks.push(seq.slice(i, i + 3));
-  }
-  return chunks.join(' · ');
-}
-
-export default function Session5Mutations({
-  session,
-  teacherUnlocked,
-  narrationOn,
-  onAddLabEntry,
-  onCheer,
-  onSessionComplete,
-  onBackToHub,
-}: SessionComponentProps) {
-  // Stage 1: Spot the Change Word Game + 4 Concept Cards | Stage 2: Workbench | Stage 3: Identify + Scientist Reflection | Stage 4: Quiz | Stage 5: Done
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [maxReached, setMaxReached] = useState(1);
-
-  // Stage 1 Hook state
-  const [wordSolved, setWordSolved] = useState<Record<string, boolean>>({});
-  const [wordFeedback, setWordFeedback] = useState<Record<string, string>>({});
-  const [seenConcepts, setSeenConcepts] = useState<Record<string, boolean>>({});
-
-  // Stage 2 Workbench state
-  const [activeMode, setActiveMode] = useState<CopyMode>('substitution');
-  const [copies, setCopies] = useState<Record<CopyMode, string>>({
-    substitution: ORIGINAL_SEQ,
-    insertion: ORIGINAL_SEQ,
-    deletion: ORIGINAL_SEQ,
-  });
-  const [selectedIdx, setSelectedIdx] = useState<number>(2);
-  const [insertGap, setInsertGap] = useState<number>(3);
-  const [tableSaved, setTableSaved] = useState(false);
-
-  // Stage 3 Classifier + Scientist Reflection state
-  const [idSolved, setIdSolved] = useState<Record<string, boolean>>({});
-  const [idFeedback, setIdFeedback] = useState<Record<string, { ok: boolean; text: string }>>({});
-  const [starterIdx, setStarterIdx] = useState(0);
-  const [scientistNote, setScientistNote] = useState('');
-  const [noteSaved, setNoteSaved] = useState(false);
-
-  const subAnalysis = useMemo(
-    () => analyzePointMutation(ORIGINAL_SEQ, copies.substitution),
-    [copies.substitution],
-  );
-  const insAnalysis = useMemo(
-    () => analyzePointMutation(ORIGINAL_SEQ, copies.insertion),
-    [copies.insertion],
-  );
-  const delAnalysis = useMemo(
-    () => analyzePointMutation(ORIGINAL_SEQ, copies.deletion),
-    [copies.deletion],
-  );
-
-  const verified: Record<CopyMode, boolean> = {
-    substitution: subAnalysis.kind === 'substitution',
-    insertion: insAnalysis.kind === 'insertion' && insAnalysis.deltaLength === 1,
-    deletion: delAnalysis.kind === 'deletion' && delAnalysis.deltaLength === -1,
-  };
-
-  const wordSolvedCount = Object.keys(wordSolved).length;
-  const hookComplete = wordSolvedCount >= WORD_HOOK_ITEMS.length;
-  const verifiedCount = Number(verified.substitution) + Number(verified.insertion) + Number(verified.deletion);
-  const currentSeq = copies[activeMode];
-  const currentAnalysis =
-    activeMode === 'substitution'
-      ? subAnalysis
-      : activeMode === 'insertion'
-      ? insAnalysis
-      : delAnalysis;
-
-  const handleSwapBase = (newBase: DnaBase) => {
-    const arr = ORIGINAL_SEQ.split('');
-    if (arr[selectedIdx] === newBase) {
-      playTapSfx();
-      return;
-    }
-    arr[selectedIdx] = newBase;
-    const next = arr.join('');
-    setCopies((prev) => ({ ...prev, substitution: next }));
-    setTableSaved(false);
-    playSuccessSfx();
-    onCheer(`Swapped base #${selectedIdx + 1} to ${newBase}!`);
-  };
-
-  const handleInsertBase = (newBase: DnaBase) => {
-    const next = ORIGINAL_SEQ.slice(0, insertGap) + newBase + ORIGINAL_SEQ.slice(insertGap);
-    setCopies((prev) => ({ ...prev, insertion: next }));
-    setTableSaved(false);
-    playSuccessSfx();
-    onCheer(`Inserted ${newBase} — watch the reading frame shift!`);
-  };
-
-  const handleDeleteAt = (idx: number) => {
-    const next = ORIGINAL_SEQ.slice(0, idx) + ORIGINAL_SEQ.slice(idx + 1);
-    setCopies((prev) => ({ ...prev, deletion: next }));
-    setTableSaved(false);
-    playSuccessSfx();
-    onCheer(`Deleted base #${idx + 1} (${ORIGINAL_SEQ[idx]}) — frameshift!`);
-  };
-
-  const handleSaveTable = () => {
-    playSuccessSfx();
-    setTableSaved(true);
-    onAddLabEntry({
-      sessionId: 5,
-      sessionTitle: session.title,
-      title: 'Mutation Makers Comparison Table',
-      originalDna: ORIGINAL_SEQ,
-      mutatedDna: `Sub: ${copies.substitution} | Ins: ${copies.insertion} | Del: ${copies.deletion}`,
-      traitOrEffect: 'Substitution keeps 6 bases; Insertion (7) & Deletion (5) cause frameshifts.',
-      notes: 'Built and compared all 3 point mutation copies on A T C G G A.',
-    });
-    onCheer('Comparison table saved to Lab Log!');
-  };
-
-  const handleIdentifyChoice = (c: IdentifyCase, choice: CopyMode) => {
-    if (idSolved[c.id]) return;
-    if (choice === c.answer) {
+function useRound(source: typeof reviewQuestions, voice: Voice) {
+  const [questions] = useState(() => shuffleQuiz(source));
+  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const q = questions[index];
+  const correct = picked === q.answerIndex;
+  const done = correct && index === questions.length - 1;
+  const feedback = q.prompt.includes('____')
+    ? q.explanation
+    : q.options[q.answerIndex] + '. ' + q.explanation;
+  const prompt = correct ? feedback : picked === null ? q.prompt : 'Try again. ' + q.hint;
+  function choose(i: number) {
+    setPicked(i);
+    if (i === q.answerIndex) {
       playSuccessSfx();
-      setIdSolved((prev) => ({ ...prev, [c.id]: true }));
-      setIdFeedback((prev) => ({ ...prev, [c.id]: { ok: true, text: c.explanation } }));
-      onCheer('Correct mutation type!');
+      voice.read(feedback);
     } else {
       playErrorSfx();
-      setIdFeedback((prev) => ({ ...prev, [c.id]: { ok: false, text: `Hint: ${c.hint}` } }));
+      voice.read('Try again. ' + q.hint);
     }
-  };
-
-  const handleSaveScientistNote = () => {
-    if (!scientistNote.trim()) return;
-    playSuccessSfx();
-    setNoteSaved(true);
-    onAddLabEntry({
-      sessionId: 5,
-      sessionTitle: session.title,
-      title: 'I am a Scientist — Sickle Cell Reflection',
-      originalDna: 'GAG',
-      mutatedDna: 'GTG',
-      traitOrEffect: `${SCIENTIST_STARTERS[starterIdx]} ${scientistNote.trim()}`,
-    });
-    onCheer('Reflection saved!');
-  };
-
-  const allIdentified = Object.keys(idSolved).length >= IDENTIFY_CASES.length;
-
-  const goToStep = (next: 1 | 2 | 3 | 4) => {
-    playTapSfx();
-    setStep(next);
-    setMaxReached((m) => Math.max(m, next));
-  };
-
+  }
+  function advance() {
+    setIndex(index + 1);
+    setPicked(null);
+    voice.read(questions[index + 1].prompt);
+    window.scrollTo(0, 0);
+  }
+  return { q, correct, done, index, picked, choose, advance, prompt, total: questions.length };
+}
+function Round({
+  round,
+  title,
+  guide,
+  children,
+  finish,
+  footer,
+}: {
+  round: ReturnType<typeof useRound>;
+  title: string;
+  guide: ReactNode;
+  children?: ReactNode;
+  finish: ReactNode;
+  footer?: ReactNode;
+}) {
+  const { q, correct, done, index, picked, choose, advance, total } = round;
   return (
-    <div className="space-y-4">
-      <SessionStepper
-        labels={session.stepLabels}
-        currentStep={step}
-        maxReachedStep={maxReached}
-        teacherUnlocked={teacherUnlocked}
-        onSelectStep={goToStep}
+    <section className="lesson-panel org-sheet">
+      <div className="lesson-heading">
+        <h2>{title}</h2>
+        <span>
+          {index + 1} of {total}
+        </span>
+      </div>
+      <progress
+        className="w-full h-2"
+        aria-label="Solved"
+        max={total}
+        value={index + Number(correct)}
       />
-
-      {/* STAGE 1: PDF ACTIVITY 2 ("SPOT THE CHANGE!") + 4 CONCEPT CARDS */}
-      {step === 1 && (
-        <div className="space-y-4">
-          <div className="wb-card p-4 sm:p-5 space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#D91C79]">
-                  Warm-Up Hook · Activity 2: Spot the Change!
-                </p>
-                <h2 className="text-lg sm:text-xl font-extrabold text-[#241C47]">
-                  Word mutations work just like DNA mutations
-                </h2>
-              </div>
-              <span className="font-mono font-extrabold text-xs text-[#241C47] shrink-0">
-                {wordSolvedCount}/3
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {WORD_HOOK_ITEMS.map((item) => {
-                const done = !!wordSolved[item.id];
-                return (
-                  <div
-                    key={item.id}
-                    className={`rounded-2xl border-2 border-[#241C47] p-3.5 space-y-2.5 ${
-                      done ? 'bg-[#DCFCE7]' : 'bg-[#FAF9FF]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-center gap-2 font-mono font-extrabold text-base text-[#241C47] bg-white border-2 border-[#241C47] rounded-xl py-2">
-                      <span>{item.before}</span>
-                      <ArrowRight className="w-4 h-4 text-[#D91C79]" />
-                      <span className="text-[#D91C79]">{item.after}</span>
-                    </div>
-                    <p className="text-[11px] font-bold text-[#58507A] text-center">{item.changeLabel}</p>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(['substitution', 'insertion', 'deletion'] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          disabled={done}
-                          onClick={() => {
-                            if (opt === item.answer) {
-                              playSuccessSfx();
-                              setWordSolved((p) => ({ ...p, [item.id]: true }));
-                              setWordFeedback((p) => ({ ...p, [item.id]: item.explain }));
-                              onCheer(`Spot on: ${opt}!`);
-                            } else {
-                              playErrorSfx();
-                              setWordFeedback((p) => ({
-                                ...p,
-                                [item.id]: `Check the letter count: was a letter swapped, added, or removed?`,
-                              }));
-                            }
-                          }}
-                          className={`min-h-[38px] px-1 rounded-xl border-2 border-[#241C47] text-[10px] sm:text-[11px] font-extrabold capitalize ${
-                            done && opt === item.answer
-                              ? 'bg-[#22C58B] text-[#241C47]'
-                              : 'bg-white hover:bg-[#FFD23F]'
-                          }`}
-                        >
-                          {opt.slice(0, 3)}.
-                        </button>
-                      ))}
-                    </div>
-                    {wordFeedback[item.id] && (
-                      <p className={`text-[11px] font-bold ${done ? 'text-[#14532D]' : 'text-[#D4235F]'}`}>
-                        {wordFeedback[item.id]}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* PDF Activity 3 Step 1: Tap the 4 concept cards */}
-            <div className="space-y-2 pt-2 border-t-2 border-dashed border-[#D4CDF0]">
-              <p className="text-xs font-extrabold text-[#241C47]">
-                Tap each concept card to review before opening the DNA Workbench:
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {CONCEPT_CARDS.map((card) => {
-                  const open = !!seenConcepts[card.id];
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => {
-                        playTapSfx();
-                        setSeenConcepts((p) => ({ ...p, [card.id]: true }));
-                      }}
-                      className="min-h-[68px] p-2.5 rounded-2xl border-2 border-[#241C47] text-left transition-transform active:scale-[0.98]"
-                      style={{ backgroundColor: open ? card.color : '#FFFFFF' }}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-extrabold text-xs text-[#241C47]">{card.title}</span>
-                        {open && <CheckCircle2 className="w-3.5 h-3.5 text-[#0F8F55] shrink-0" />}
-                      </div>
-                      <p className="text-[10.5px] font-semibold text-[#58507A] mt-1 leading-snug">
-                        {open ? card.summary : 'Tap to reveal definition'}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!hookComplete && !teacherUnlocked}
-              onClick={() => goToStep(2)}
-              className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base flex items-center justify-center gap-2"
-            >
-              {hookComplete || teacherUnlocked
-                ? 'Launch Mutation Makers Workbench (A T C G G A)'
-                : `Solve all 3 word changes (${wordSolvedCount}/3) to continue`}
-              <ArrowRight className="w-5 h-5" />
-            </button>
-          </div>
+      {children ?? (
+        <div className="mut-sentence">
+          {q.prompt.split('____')[0]}
+          <strong>{correct ? q.options[q.answerIndex].toLowerCase() : '____'}</strong>
+          {q.prompt.split('____')[1]}
         </div>
       )}
-
-      {/* STAGE 2: MUTATION MAKERS WORKBENCH */}
-      {step === 2 && (
-        <div className="space-y-4">
-          <div className="wb-card p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#D91C79]">
-                  Explore · Activity 3: Mutation Makers Workbench
-                </p>
-                <h2 className="text-lg sm:text-xl font-extrabold text-[#241C47]">
-                  Build all 3 point mutations on A T C G G A
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  speakText(
-                    'Start with the original sequence A T C G G A. Build a Substitution copy, an Insertion copy, and a Deletion copy, then compare their base counts.',
-                    true,
-                  )
-                }
-                aria-label="Read instructions aloud"
-                className="min-w-[44px] min-h-[44px] rounded-xl border-2 border-[#241C47] bg-[#FAF9FF] hover:bg-[#FFD23F] flex items-center justify-center shrink-0"
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Mode tabs for Copy 1, 2, 3 */}
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { id: 'substitution', label: '1. Substitution', short: 'Swap 1' },
-                  { id: 'insertion', label: '2. Insertion', short: 'Add +1' },
-                  { id: 'deletion', label: '3. Deletion', short: 'Drop -1' },
-                ] as const
-              ).map((tab) => {
-                const isActive = activeMode === tab.id;
-                const isDone = verified[tab.id];
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      playTapSfx();
-                      setActiveMode(tab.id);
-                    }}
-                    className={`min-h-[52px] px-2 py-2 rounded-2xl border-2 border-[#241C47] text-left transition-all ${
-                      isActive
-                        ? 'bg-[#FFD23F] shadow-[0_3px_0_#241C47]'
-                        : isDone
-                        ? 'bg-[#DCFCE7]'
-                        : 'bg-[#FAF9FF] hover:bg-[#EEF6FF]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs sm:text-sm font-extrabold text-[#241C47] truncate">
-                        {tab.label}
-                      </span>
-                      {isDone && <CheckCircle2 className="w-4 h-4 text-[#0F8F55] shrink-0" />}
-                    </div>
-                    <span className="text-[11px] font-bold text-[#58507A]">{tab.short}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Original vs Working Sequence */}
-            <div className="bg-[#F6F5FF] border-2 border-[#241C47] rounded-2xl p-3.5 space-y-3">
-              <div className="flex items-center justify-between text-xs font-bold text-[#58507A]">
-                <span>ORIGINAL DNA (6 bases)</span>
-                <span className="font-mono text-[#241C47]">{groupTriplets(ORIGINAL_SEQ)}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {ORIGINAL_SEQ.split('').map((ch, idx) => {
-                  const info = DNA_BASE_INFO[ch as DnaBase];
-                  return (
-                    <div
-                      key={idx}
-                      className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl border-2 border-[#241C47] font-mono font-extrabold text-base flex items-center justify-center"
-                      style={{ backgroundColor: info.color, color: info.textColor }}
-                    >
-                      {ch}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="border-t-2 border-dashed border-[#D4CDF0] pt-3 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                  <span className="text-[#241C47] uppercase">
-                    {activeMode === 'substitution' && 'Tap a tile, then pick a replacement base'}
-                    {activeMode === 'insertion' && 'Tap a + slot, then pick a base to insert'}
-                    {activeMode === 'deletion' && 'Tap any base tile to delete it'}
-                  </span>
-                  <span className="font-mono tabular-nums text-[#241C47]">
-                    {currentSeq.length} bases · {groupTriplets(currentSeq)}
-                  </span>
-                </div>
-
-                {activeMode === 'substitution' && (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {currentSeq.split('').map((ch, idx) => {
-                        const info = DNA_BASE_INFO[ch as DnaBase];
-                        const changed = ch !== ORIGINAL_SEQ[idx];
-                        const selected = idx === selectedIdx;
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => {
-                              playTapSfx();
-                              setSelectedIdx(idx);
-                            }}
-                            aria-label={`Select base ${idx + 1} (${ch})`}
-                            className={`w-11 h-11 rounded-xl border-2 font-mono font-extrabold text-base flex items-center justify-center transition-transform ${
-                              selected
-                                ? 'border-[#241C47] ring-3 ring-[#D91C79] -translate-y-0.5'
-                                : 'border-[#241C47]'
-                            }`}
-                            style={{ backgroundColor: info.color, color: info.textColor }}
-                          >
-                            {ch}
-                            {changed && <span className="sr-only"> changed</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-[#58507A]">
-                        Swap position #{selectedIdx + 1} ({ORIGINAL_SEQ[selectedIdx]}) to:
-                      </span>
-                      {BASES.map((b) => (
-                        <button
-                          key={b}
-                          type="button"
-                          onClick={() => handleSwapBase(b)}
-                          disabled={ORIGINAL_SEQ[selectedIdx] === b}
-                          className="wb-btn min-w-[44px] min-h-[44px] rounded-xl font-mono font-extrabold text-sm disabled:opacity-40"
-                          style={{
-                            backgroundColor: DNA_BASE_INFO[b].color,
-                            color: DNA_BASE_INFO[b].textColor,
-                          }}
-                        >
-                          {b}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {activeMode === 'insertion' && (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-1">
-                      {ORIGINAL_SEQ.split('').map((ch, idx) => {
-                        const info = DNA_BASE_INFO[ch as DnaBase];
-                        return (
-                          <React.Fragment key={idx}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                playTapSfx();
-                                setInsertGap(idx);
-                              }}
-                              aria-label={`Insert before base ${idx + 1}`}
-                              className={`min-w-[30px] h-11 rounded-lg border-2 border-dashed flex items-center justify-center text-xs font-extrabold ${
-                                insertGap === idx
-                                  ? 'bg-[#FFD23F] border-[#241C47] text-[#241C47]'
-                                  : 'bg-white border-[#7C5CFF] text-[#7C5CFF]'
-                              }`}
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                            <div
-                              className="w-10 h-11 rounded-xl border-2 border-[#241C47] font-mono font-extrabold text-base flex items-center justify-center"
-                              style={{ backgroundColor: info.color, color: info.textColor }}
-                            >
-                              {ch}
-                            </div>
-                          </React.Fragment>
-                        );
-                      })}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTapSfx();
-                          setInsertGap(ORIGINAL_SEQ.length);
-                        }}
-                        aria-label="Insert at end"
-                        className={`min-w-[30px] h-11 rounded-lg border-2 border-dashed flex items-center justify-center text-xs font-extrabold ${
-                          insertGap === ORIGINAL_SEQ.length
-                            ? 'bg-[#FFD23F] border-[#241C47] text-[#241C47]'
-                            : 'bg-white border-[#7C5CFF] text-[#7C5CFF]'
-                        }`}
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-[#58507A]">
-                        Insert at slot #{insertGap + 1}:
-                      </span>
-                      {BASES.map((b) => (
-                        <button
-                          key={b}
-                          type="button"
-                          onClick={() => handleInsertBase(b)}
-                          className="wb-btn min-w-[44px] min-h-[44px] rounded-xl font-mono font-extrabold text-sm"
-                          style={{
-                            backgroundColor: DNA_BASE_INFO[b].color,
-                            color: DNA_BASE_INFO[b].textColor,
-                          }}
-                        >
-                          +{b}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {activeMode === 'deletion' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {ORIGINAL_SEQ.split('').map((ch, idx) => {
-                      const info = DNA_BASE_INFO[ch as DnaBase];
-                      const isRemoved =
-                        delAnalysis.kind === 'deletion' && delAnalysis.changedIndex === idx;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => handleDeleteAt(idx)}
-                          aria-label={`Delete base ${idx + 1} (${ch})`}
-                          className={`min-w-[46px] min-h-[48px] px-2 rounded-xl border-2 border-[#241C47] font-mono font-extrabold text-base flex flex-col items-center justify-center transition-all ${
-                            isRemoved ? 'opacity-35 line-through' : 'hover:-translate-y-0.5'
-                          }`}
-                          style={{ backgroundColor: info.color, color: info.textColor }}
-                        >
-                          <span>{ch}</span>
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div
-                  className={`rounded-xl border-2 p-3 text-sm font-semibold flex flex-wrap items-center justify-between gap-2 ${
-                    verified[activeMode]
-                      ? 'bg-[#DCFCE7] border-[#0F8F55] text-[#14532D]'
-                      : 'bg-white border-[#D4CDF0] text-[#58507A]'
-                  }`}
-                >
-                  <span>{currentAnalysis.description}</span>
-                  {currentSeq !== ORIGINAL_SEQ && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapSfx();
-                        setCopies((prev) => ({ ...prev, [activeMode]: ORIGINAL_SEQ }));
-                      }}
-                      className="text-xs font-extrabold underline flex items-center gap-1 text-[#241C47]"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> Reset copy
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Live Comparison Table from PDF */}
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-extrabold text-[#241C47]">
-                  Live Comparison Table ({verifiedCount}/3 copies built)
-                </h3>
-                <button
-                  type="button"
-                  disabled={verifiedCount === 0}
-                  onClick={handleSaveTable}
-                  className="wb-btn min-h-[40px] px-3 py-1.5 rounded-xl bg-[#EEF6FF] text-[#241C47] font-bold text-xs flex items-center gap-1.5"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  {tableSaved ? 'Saved to Lab Log' : 'Save to Lab Log'}
-                </button>
-              </div>
-              <div className="overflow-x-auto border-2 border-[#241C47] rounded-2xl">
-                <table className="w-full text-left text-xs sm:text-sm border-collapse">
-                  <thead className="bg-[#EEF6FF] text-[#241C47]">
-                    <tr>
-                      <th className="p-2.5 border-b-2 border-[#241C47] font-extrabold">Mutation</th>
-                      <th className="p-2.5 border-b-2 border-[#241C47] font-extrabold">Sequence</th>
-                      <th className="p-2.5 border-b-2 border-[#241C47] font-extrabold">Count</th>
-                      <th className="p-2.5 border-b-2 border-[#241C47] font-extrabold">Frame</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-[#EDE9FE]">
-                    <tr>
-                      <td className="p-2.5 font-bold text-[#241C47]">Original</td>
-                      <td className="p-2.5 font-mono font-bold">{groupTriplets(ORIGINAL_SEQ)}</td>
-                      <td className="p-2.5 font-mono tabular-nums">6</td>
-                      <td className="p-2.5 text-[#58507A]">Normal</td>
-                    </tr>
-                    {(
-                      [
-                        { key: 'substitution', name: 'Substitution', an: subAnalysis },
-                        { key: 'insertion', name: 'Insertion', an: insAnalysis },
-                        { key: 'deletion', name: 'Deletion', an: delAnalysis },
-                      ] as const
-                    ).map((row) => (
-                      <tr key={row.key} className={verified[row.key] ? 'bg-[#F0FDF4]' : ''}>
-                        <td className="p-2.5 font-bold text-[#241C47]">{row.name}</td>
-                        <td className="p-2.5 font-mono font-bold">
-                          {verified[row.key] ? groupTriplets(copies[row.key]) : 'Build above'}
-                        </td>
-                        <td className="p-2.5 font-mono tabular-nums font-bold">
-                          {verified[row.key] ? row.an.mutatedLength : '—'}
-                        </td>
-                        <td className="p-2.5 font-semibold">
-                          {verified[row.key]
-                            ? row.an.frameshift
-                              ? 'Frameshift!'
-                              : 'Same frame'
-                            : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
+      {guide}
+      {!correct && (
+        <div className={'lesson-choices ' + (children ? 'single' : 'mut-review')}>
+          {q.options.map((v, i) => (
             <button
-              type="button"
-              disabled={!teacherUnlocked && verifiedCount < 3}
-              onClick={() => {
-                if (narrationOn) {
-                  speakText('Great modeling! Now classify each point mutation and reflect like a scientist.');
-                }
-                goToStep(3);
-              }}
-              className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base flex items-center justify-center gap-2"
+              key={v}
+              data-result={picked === i ? 'wrong' : undefined}
+              onClick={() => choose(i)}
             >
-              {verifiedCount >= 3 || teacherUnlocked
-                ? 'Next: Identify & I am a Scientist'
-                : `Build all 3 copies first (${verifiedCount}/3)`}
-              <ArrowRight className="w-5 h-5" />
+              {v}
             </button>
-          </div>
+          ))}
         </div>
       )}
-
-      {/* STAGE 3: WHICH MUTATION IS IT? + PDF ACTIVITY 4 ("I AM A SCIENTIST" SICKLE CELL REFLECTION) */}
-      {step === 3 && (
-        <div className="space-y-4">
-          <div className="wb-card p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#2FA8FF]">
-                  Elaborate · Which Mutation Is It?
-                </p>
-                <h2 className="text-lg sm:text-xl font-extrabold text-[#241C47]">
-                  Compare each DNA pair and classify the edit
-                </h2>
-              </div>
-              <span className="font-mono font-extrabold text-sm tabular-nums text-[#241C47]">
-                {Object.keys(idSolved).length} / {IDENTIFY_CASES.length} solved
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {IDENTIFY_CASES.map((c, idx) => {
-                const done = !!idSolved[c.id];
-                const fb = idFeedback[c.id];
-                return (
-                  <div
-                    key={c.id}
-                    className={`border-2 border-[#241C47] rounded-2xl p-3.5 space-y-2.5 ${
-                      done ? 'bg-[#F0FDF4]' : 'bg-[#FAF9FF]'
-                    }`}
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-sm">
-                      <div className="bg-white border-2 border-[#D4CDF0] rounded-xl px-3 py-2">
-                        <span className="text-[11px] font-sans font-bold text-[#58507A] block">
-                          #{idx + 1} Original ({c.original.replace(/\s/g, '').length} bases)
-                        </span>
-                        <span className="font-extrabold text-[#241C47] tracking-widest">
-                          {c.original}
-                        </span>
-                      </div>
-                      <div className="bg-white border-2 border-[#241C47] rounded-xl px-3 py-2">
-                        <span className="text-[11px] font-sans font-bold text-[#D91C79] block">
-                          Mutated ({c.mutated.replace(/\s/g, '').length} bases)
-                        </span>
-                        <span className="font-extrabold text-[#241C47] tracking-widest">
-                          {c.mutated}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      {(['substitution', 'insertion', 'deletion'] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          disabled={done}
-                          onClick={() => handleIdentifyChoice(c, opt)}
-                          className={`min-h-[44px] px-2 py-2 rounded-xl border-2 border-[#241C47] text-xs sm:text-sm font-extrabold capitalize ${
-                            done && c.answer === opt
-                              ? 'bg-[#22C58B] text-[#241C47]'
-                              : 'bg-white text-[#241C47] hover:bg-[#FFD23F]'
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-
-                    {fb && (
-                      <p
-                        className={`text-xs sm:text-sm font-bold ${
-                          fb.ok ? 'text-[#0F8F55]' : 'text-[#D4235F]'
-                        }`}
-                      >
-                        {fb.text}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* PDF Activity 4: "I am a Scientist" Sickle Cell Reflection */}
-          <div className="wb-card p-4 sm:p-5 space-y-3 bg-[#FFF4F8]">
-            <div className="flex items-start gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-[#FFD23F] border-2 border-[#241C47] flex items-center justify-center shrink-0">
-                <FlaskConical className="w-5 h-5 text-[#241C47]" />
-              </div>
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#D91C79]">
-                  Activity 4 · I am a Scientist (Sickle Cell Case)
-                </p>
-                <h3 className="text-base font-extrabold text-[#241C47]">
-                  One Base Swap (<span className="font-mono">GAG → GTG</span>) Reshapes Red Blood Cells
-                </h3>
-                <p className="text-xs text-[#58507A] mt-0.5">
-                  Changing just one letter swaps Glutamic acid to Valine in hemoglobin. Pick a starter from your lesson log and save your scientific reflection!
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {SCIENTIST_STARTERS.map((st, idx) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setStarterIdx(idx);
-                    setNoteSaved(false);
-                  }}
-                  className={`min-h-[42px] px-3 py-2 rounded-xl border-2 text-left text-xs font-bold ${
-                    starterIdx === idx
-                      ? 'bg-[#FFD23F] border-[#241C47] text-[#241C47]'
-                      : 'bg-white border-[#D4CDF0] text-[#58507A]'
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-
-            <textarea
-              rows={2}
-              value={scientistNote}
-              onChange={(e) => {
-                setScientistNote(e.target.value);
-                setNoteSaved(false);
-              }}
-              placeholder="Write your scientific explanation here..."
-              className="w-full rounded-2xl border-2 border-[#241C47] p-3 text-sm bg-white"
+      {done
+        ? finish
+        : correct && (
+            <button className="lesson-next" onClick={advance}>
+              Continue <ArrowRight />
+            </button>
+          )}
+      {footer}
+    </section>
+  );
+}
+function Discussion({ items }: { items: string[] }) {
+  return (
+    <details className="discussion">
+      <summary>Discuss with a partner</summary>
+      <ol>
+        {items.map((v) => (
+          <li key={v}>{v}</li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+function WordPair({ index, solved }: { index: number; solved: boolean }) {
+  const [a, b] = words[index];
+  function emphasize(word: string, position: number) {
+    if (!solved || position < 0) return word;
+    return (
+      <span>
+        {word.slice(0, position)}
+        <mark>{word[position]}</mark>
+        {word.slice(position + 1)}
+      </span>
+    );
+  }
+  const [Before, After] = [
+    [Sun, Baby],
+    [Cat, ShoppingCart],
+    [Sprout, Sprout],
+  ][index];
+  return (
+    <div className="mut-word">
+      <div>
+        <Before />
+        {emphasize(a, index === 1 ? -1 : 1)}
+      </div>
+      <ArrowRight />
+      <div>
+        {index === 2 ? (
+          <svg aria-hidden="true" viewBox="0 0 40 40">
+            <path
+              d="M10 3H30L35 36H23L20 16L17 36H5Z M10 8H30"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinejoin="round"
             />
-            <button
-              type="button"
-              disabled={!scientistNote.trim()}
-              onClick={handleSaveScientistNote}
-              className="wb-btn w-full min-h-[44px] px-4 py-2 rounded-xl bg-[#2FA8FF] text-white font-extrabold text-sm"
-            >
-              {noteSaved ? '✓ Saved Reflection to Lab Log' : 'Save "I am a Scientist" Note'}
-            </button>
+          </svg>
+        ) : (
+          <After />
+        )}
+        {emphasize(b, [1, 2, -1][index])}
+      </div>
+    </div>
+  );
+}
+function Sequence({
+  text,
+  active = -1,
+  gap = -1,
+}: {
+  text: string;
+  active?: number;
+  gap?: number;
+}) {
+  const letters = text.split('');
+  if (gap >= 0) letters.splice(gap, 0, '');
+  return (
+    <div className="mut-sequence" role="img" aria-label={text.split('').join(' ')}>
+      {letters.map((base, i) => (
+        <b key={i} data-base={base} data-active={i === active}>
+          {base}
+        </b>
+      ))}
+    </div>
+  );
+}
+function quizIllustration(prompt: string) {
+  const sequences = prompt.match(/\b[ATCG](?: [ATCG]){2,}\b/g);
+  if (sequences?.length !== 2) return;
+  return {
+    caption: 'What type of mutation is this?',
+    visual: (
+      <div className="mut-board">
+        <span>Original DNA</span>
+        <Sequence text={sequences[0].replaceAll(' ', '')} />
+        <span>Changed copy</span>
+        <Sequence text={sequences[1].replaceAll(' ', '')} />
+      </div>
+    ),
+  };
+}
 
-            <button
-              type="button"
-              disabled={!teacherUnlocked && !allIdentified}
-              onClick={() => goToStep(4)}
-              className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base flex items-center justify-center gap-2"
-            >
-              {allIdentified || teacherUnlocked
-                ? 'Next: Session 5 Check'
-                : `Solve all ${IDENTIFY_CASES.length} pairs above to continue`}
-              <ArrowRight className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      )}
+function CardReference() {
+  return (
+    <details className="discussion mut-reference">
+      <summary>
+        <BookOpen size={16} />
+        Review the four cards
+      </summary>
+      {cards.map(([title, description]) => (
+        <p key={title}>
+          <strong>{title}</strong> · {description}
+        </p>
+      ))}
+    </details>
+  );
+}
+const symbols = [Dna, ArrowLeftRight, Plus, Minus];
 
-      {/* STAGE 4: EVALUATE QUIZ */}
-      {step === 4 && (
-        <div className="wb-card p-4 sm:p-5">
-          <QuizPanel
-            questions={session.quiz}
-            sessionNumber={session.id}
-            onCheer={onCheer}
-            onComplete={() => {
-              onSessionComplete(session.id);
-              setStep(5);
-            }}
-          />
-        </div>
-      )}
+function CellChange() {
+  return (
+    <div className="mut-word mut-cells">
+      <svg
+        viewBox="0 0 280 88"
+        role="img"
+        aria-label="Round red blood cell and sickle-shaped red blood cell"
+      >
+        <defs>
+          <radialGradient id="red5" cx=".45" cy=".43">
+            <stop stopColor="#9a2944" />
+            <stop offset=".42" stopColor="#d64256" />
+            <stop offset=".7" stopColor="#ff8d82" />
+            <stop offset="1" stopColor="#c71d41" />
+          </radialGradient>
+          <linearGradient id="curve5" x2="0" y2="1">
+            <stop stopColor="#ff9387" />
+            <stop offset=".55" stopColor="#f74d59" />
+            <stop offset="1" stopColor="#b62242" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="57" cy="44" rx="42" ry="32" fill="url(#red5)" transform="rotate(-20 57 44)" />
+        <path
+          d="M120 44H160M150 34L160 44L150 54"
+          stroke="#b2c4ee"
+          fill="none"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <path d="M181 26Q239 77 266 8C272 89 195 101 181 26" fill="url(#curve5)" />
+        <path
+          d="M195 48Q229 78 257 39"
+          stroke="#ff998c"
+          strokeWidth="4"
+          fill="none"
+          strokeLinecap="round"
+        />
+      </svg>
+      <Sequence text="GAG" active={1} />
+      <span>→</span>
+      <Sequence text="GTG" active={1} />
+    </div>
+  );
+}
 
-      {/* STAGE 5: COMPLETION */}
-      {step === 5 && (
-        <div className="wb-card p-6 text-center space-y-4 animate-wb-pop">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#DCFCE7] border-2 border-[#241C47] flex items-center justify-center">
-            <Sparkles className="w-8 h-8 text-[#0F8F55]" />
-          </div>
-          <h2 className="text-2xl font-extrabold text-[#241C47]">Session 5 Complete!</h2>
-          <p className="text-sm sm:text-base text-[#58507A] max-w-md mx-auto">
-            You modeled Substitution, Insertion, and Deletion on DNA and saw why adding or removing
-            bases shifts the reading frame. Session 6 is now unlocked!
-          </p>
-          <button
-            type="button"
-            onClick={onBackToHub}
-            className="wb-btn min-h-[48px] px-6 py-3 rounded-2xl bg-[#FFD23F] text-[#241C47] font-extrabold text-base"
-          >
-            Return to Session Hub
+type Phase = 'cards' | 'build' | 'edit' | 'table' | 'identify';
+export default function Session5Mutations(props: SessionComponentProps) {
+  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked } = props;
+  const [step, setStep] = useState(0);
+  const voice = useLessonVoice(narrationOn, review[0][0]);
+  const guide = <LessonVoice voice={voice} on={narrationOn} />;
+  const reviewRound = useRound(reviewQuestions, voice);
+  const wordRound = useRound(wordQuestions, voice);
+  const identify = useRound(identifyQuestions, voice);
+  const [phase, setPhase] = useState<Phase>('cards');
+  const [seen, setSeen] = useState<number[]>([]);
+  const [selectedCard, setSelectedCard] = useState<number | null>(null);
+  const [built, setBuilt] = useState(0);
+  const [baseBank] = useState(() => shuffled(['A', 'T', 'C', 'G']));
+  const [mode, setMode] = useState(0);
+  const [position, setPosition] = useState<number | null>(null);
+  const [copies, setCopies] = useState<(Edit | null)[]>([null, null, null]);
+  const [draft, setDraft] = useState<Edit | null>(null);
+  const [written, setWritten] = useState('');
+  const [error, setError] = useState('');
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [logged, setLogged] = useState('');
+  const [starter, setStarter] = useState(0);
+  const [note, setNote] = useState('');
+  const [saved, setSaved] = useState('');
+  const [shared, setShared] = useState(false);
+  const kind = kinds[mode];
+  const inserting = mode === 1;
+  const reflection = starters[starter] + ' ' + note.trim();
+  const table = copies
+    .map((v, i) => (v ? kinds[i] + ' · ' + v.action + ' · ' + v.sequence.split('').join(' ') : ''))
+    .join('\n');
+  const quiz = useGuidedCheck(
+    props,
+    voice,
+    step,
+    setStep,
+    go,
+    <details className="discussion text-left">
+      <summary>Research assignment</summary>
+      <p>
+        Use a science textbook or another reliable educational source to research causes of
+        mutations. In your notebook, list each cause, one example and one way to protect yourself.
+      </p>
+    </details>,
+    quizIllustration,
+  );
+  const max = Math.max(props.checkpoint?.unlocked ?? 0, teacherUnlocked
+    ? 4
+    : !reviewRound.done
+      ? 0
+      : !wordRound.done
+        ? 1
+        : !identify.done || logged !== table
+          ? 2
+          : shared
+            ? 4
+            : 3);
+  const recordPrompt =
+    'Write your new sequence below or on paper. Check the order before recording it.';
+  const labPrompt = {
+    cards: selectedCard === null ? cardIntro : cards[selectedCard][1],
+    build:
+      built === original.length ? 'Original complete. Make three separate copies.' : buildIntro,
+    edit: draft
+      ? error || recordPrompt
+      : position === null
+        ? instructions[mode]
+        : selectionPrompt(position),
+    table: compare,
+    identify: identify.prompt,
+  }[phase];
+  function go(n: number) {
+    if (n === step || (n > max && !(step === 3 && n === 4))) return;
+    if (n === 4) setShared(true);
+    if (step === 5) quiz.resetScore();
+    setStep(n);
+    voice.read([reviewRound.prompt, wordRound.prompt, labPrompt, scientist, quiz.prompt][n]);
+    window.scrollTo(0, 0);
+  }
+  function move(next: Phase, caption: string) {
+    setPhase(next);
+    voice.read(caption);
+    window.scrollTo(0, 0);
+  }
+  function selectionPrompt(i: number) {
+    if (inserting)
+      return i === 6
+        ? 'Add a base after the last A.'
+        : i === 0
+          ? 'Add a base before the first A.'
+          : 'Choose a base to insert between positions ' + i + ' and ' + (i + 1) + '.';
+    return mode === 2
+      ? 'Remove ' + original[i] + ' at position ' + (i + 1) + '?'
+      : 'Choose a replacement for ' + original[i] + ' at position ' + (i + 1) + '.';
+  }
+  function selectPosition(i: number) {
+    setPosition(i);
+    voice.read(selectionPrompt(i));
+  }
+  function edit(i: number) {
+    setError('');
+    setMode(i);
+    setDraft(null);
+    setWritten('');
+    setPosition(null);
+    move('edit', instructions[i]);
+  }
+  function make(pos: number, base?: string) {
+    setDraft(editCopy(kind, pos, base));
+    setWritten('');
+    voice.read(recordPrompt);
+    playSuccessSfx();
+  }
+  function record() {
+    if (!draft) return;
+    const feedback = sequenceFeedback(written, draft.sequence);
+    if (feedback) {
+      playErrorSfx();
+      setError(feedback);
+      input.current?.focus();
+      voice.read(feedback);
+      return;
+    }
+    const next = copies.map((c, i) => (i === mode ? draft : c));
+    setCopies(next);
+    playSuccessSfx();
+    const empty = next.indexOf(null);
+    if (empty < 0) move('table', compare);
+    else edit(empty);
+  }
+  function baseKey(v: string) {
+    if (phase === 'build') {
+      if (v !== original[built]) {
+        playErrorSfx();
+        voice.read('Try again. Look at position ' + (built + 1) + ' in the original.');
+        return;
+      }
+      playSuccessSfx();
+      setBuilt(built + 1);
+      voice.read(
+        built === 5
+          ? 'Original complete. Make three separate copies.'
+          : 'Correct. Choose base ' + (built + 2) + '.',
+      );
+    } else if (position !== null) make(position, v);
+  }
+  function next(label: string, click: () => void) {
+    return (
+      <button className="lesson-next" onClick={click}>
+        {label}
+        <ArrowRight />
+      </button>
+    );
+  }
+  const baseKeys = (
+    <div className="mut-keys">
+      {baseBank
+        .filter(
+          (v) => phase === 'build' || inserting || position === null || v !== original[position],
+        )
+        .map((v) => (
+          <button key={v} onClick={() => baseKey(v)} data-base={v}>
+            {v}
           </button>
-        </div>
+        ))}
+    </div>
+  );
+  return (
+    <div className="anatomy organization mutations">
+      <div className="flex items-center justify-between gap-2">
+        <LessonTitle lesson={props} />
+        <VoiceSwitch on={narrationOn} toggle={onToggleNarration} />
+      </div>
+      <nav aria-label="Lesson activities" className="org-progress">
+        {[...session.stepLabels, 'Check'].map((label, i) => (
+          <button
+            key={label}
+            aria-label={label}
+            disabled={i > max}
+            aria-current={Math.min(4, step) === i ? 'step' : undefined}
+            onClick={() => go(i)}
+          >
+            {i > max ? (
+              <LockKeyhole size={12} />
+            ) : i < step ? (
+              <CheckCircle2 size={14} />
+            ) : (
+              <b>{i + 1}</b>
+            )}
+            {label}
+          </button>
+        ))}
+      </nav>
+      {step === 0 && (
+        <Round
+          round={reviewRound}
+          title="Complete the sentence"
+          guide={
+            <LessonVoice
+              voice={
+                reviewRound.picked === null
+                  ? {
+                      ...voice,
+                      caption: 'Choose the missing word. Write the complete sentence on paper.',
+                    }
+                  : voice
+              }
+              on={narrationOn}
+            />
+          }
+          finish={
+            <>
+              <Discussion
+                items={['Which sentence was hardest? Why?', 'What do you think a mutation is?']}
+              />
+              {next('Spot the change', () => go(1))}
+            </>
+          }
+        />
       )}
+      {step === 1 && (
+        <Round
+          round={wordRound}
+          title="Spot the change!"
+          guide={
+            <LessonVoice
+              voice={
+                wordRound.picked === null
+                  ? {
+                      ...voice,
+                      caption: 'Work in pairs. Write what changed between the two words.',
+                    }
+                  : voice
+              }
+              on={narrationOn}
+            />
+          }
+          finish={
+            <>
+              <Discussion
+                items={[
+                  'How did each word’s meaning change?',
+                  'DNA uses A, T, C and G. What might happen if one letter changes?',
+                ]}
+              />
+              {next('Open Mutation Makers', () => go(2))}
+            </>
+          }
+        >
+          <WordPair index={wordRound.index} solved={wordRound.correct} />
+        </Round>
+      )}
+      {step === 2 && phase === 'cards' && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>Explore mutations</h2>
+            <span>{seen.length} of 4 opened</span>
+          </div>
+          <div className="mut-concepts">
+            {cards.map(([title], i) => {
+              const Icon = symbols[i];
+              return (
+                <button
+                  key={title}
+                  data-seen={seen.includes(i)}
+                  aria-pressed={i === selectedCard}
+                  aria-label={title}
+                  onClick={() => {
+                    setSelectedCard(i);
+                    if (!seen.includes(i)) setSeen([...seen, i]);
+                    voice.read(title + '. ' + cards[i][1]);
+                  }}
+                >
+                  <span className="mut-symbol">
+                    <Icon size={19} />
+                    {seen.includes(i) && <CheckCircle2 size={16} />}
+                  </span>
+                  <span>{title}</span>
+                  <Sequence
+                    text={['ATCG', 'ATGG', 'ATACG', 'ATG'][i]}
+                    gap={i === 3 ? 2 : -1}
+                    active={[-1, 2, 2, -1][i]}
+                  />
+                  <small>{['Original example', 'Replace C with G', 'Add A', 'Remove C'][i]}</small>
+                </button>
+              );
+            })}
+          </div>
+          {guide}
+          {seen.length === 4 && next('Build the original', () => move('build', buildIntro))}
+        </section>
+      )}
+      {step === 2 && phase === 'build' && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>Build the original</h2>
+            <span>{built} of 6 bases</span>
+          </div>
+          <div className="mut-board">
+            <span>Original DNA</span>
+            <Sequence text={original} active={built} />
+            <span>Your sequence</span>
+            <Sequence text={original.slice(0, built).padEnd(6, '·')} active={built} />
+          </div>
+          {guide}
+          {built === 6 ? next('Make three copies', () => edit(0)) : baseKeys}
+          <CardReference />
+        </section>
+      )}
+      {step === 2 && phase === 'edit' && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>
+              {draft
+                ? 'Record your copy'
+                : ['Replace one base', 'Add one base', 'Remove one base'][mode]}
+            </h2>
+            <span>Copy {mode + 1} of 3</span>
+          </div>
+          <ol className="mut-steps" aria-label="Copies">
+            {kinds.map((k, i) => (
+              <li key={k} data-ready={!!copies[i]} aria-current={mode === i ? 'step' : undefined}>
+                {k}
+              </li>
+            ))}
+          </ol>
+          <div className={inserting && !draft ? 'mut-board mut-insert' : 'mut-board'}>
+            <span>{inserting && !draft ? 'Choose an insertion point' : 'Original · 6 bases'}</span>
+            {!draft && !inserting ? (
+              <div className="mut-keys">
+                {original.split('').map((v, i) => (
+                  <button
+                    key={i}
+                    data-base={v}
+                    aria-pressed={position === i}
+                    aria-label={'Base ' + (i + 1) + ' ' + v}
+                    onClick={() => selectPosition(i)}
+                  >
+                    {v}
+                    <small>{i + 1}</small>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <Sequence
+                text={original}
+                gap={inserting && draft ? draft.position : -1}
+                active={!inserting && draft ? draft.position : -1}
+              />
+            )}
+            {inserting && !draft && (
+              <>
+                <div className="mut-keys mut-gaps">
+                  {Array.from({ length: 7 }, (_, i) => (
+                    <button
+                      key={i}
+                      aria-label={'Gap ' + (i + 1)}
+                      aria-pressed={position === i}
+                      onClick={() => selectPosition(i)}
+                    >
+                      <ArrowUp size={16} />
+                      <small>{i + 1}</small>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {draft && (
+              <>
+                <span>
+                  {draft.action} · {draft.sequence.length} bases
+                </span>
+                <Sequence
+                  text={draft.sequence}
+                  gap={mode === 2 ? draft.position : -1}
+                  active={mode === 2 ? -1 : draft.position}
+                />
+              </>
+            )}
+          </div>
+          {guide}
+          {draft ? (
+            <>
+              <label>
+                Mutated sequence
+                <GrowingTextarea
+                  className="sequence-input"
+                  rows={1}
+                  autoComplete="off"
+                  spellCheck={false}
+                  autoCapitalize="characters"
+                  maxLength={24}
+                  fieldRef={input}
+                  enterKeyHint="done"
+                  aria-invalid={!!error}
+                  value={written}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      record();
+                    }
+                  }}
+                  onChange={(e) => {
+                    setWritten(e.target.value);
+                    if (error) {
+                      setError('');
+                      voice.read(recordPrompt);
+                    }
+                  }}
+                  placeholder="Type here or write on paper"
+                />
+              </label>
+              {next(written.trim() ? 'Check and record' : 'I wrote it on paper', record)}
+              <button className="mut-secondary" onClick={() => edit(mode)}>
+                Try a different edit
+              </button>
+            </>
+          ) : (
+            position !== null &&
+            (mode === 2 ? next('Remove selected base', () => make(position)) : baseKeys)
+          )}
+          {!draft && <CardReference />}
+          {copies.every(Boolean) && (
+            <button className="mut-secondary" onClick={() => move('table', compare)}>
+              Cancel and return to table
+            </button>
+          )}
+        </section>
+      )}
+      {step === 2 && phase === 'table' && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>Compare your copies</h2>
+            <span>3 of 3</span>
+          </div>
+          <div className="mut-board">
+            <span>Original DNA</span>
+            <Sequence text={original} />
+          </div>
+          <table className="mut-table" aria-label="Your three DNA copies">
+            <thead>
+              <tr>
+                <th>Type of mutation</th>
+                <th>What I did</th>
+                <th>Mutated sequence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {copies.map(
+                (v, i) =>
+                  v && (
+                    <tr key={i}>
+                      <th scope="row">
+                        <button aria-label={'Edit ' + kinds[i]} onClick={() => edit(i)}>
+                          {kinds[i]} <Pencil size={12} />
+                        </button>
+                      </th>
+                      <td>{v.action}</td>
+                      <td>
+                        <b>
+                          {i === 2 ? (
+                            v.sequence
+                          ) : (
+                            <>
+                              {v.sequence.slice(0, v.position)}
+                              <mark>{v.sequence[v.position]}</mark>
+                              {v.sequence.slice(v.position + 1)}
+                            </>
+                          )}
+                        </b>
+                        <small>{v.sequence.length} bases</small>
+                      </td>
+                    </tr>
+                  ),
+              )}
+            </tbody>
+          </table>
+          {guide}
+          <Discussion items={discuss} />
+          {next(
+            logged === table ? 'Step 2 · Identify changes' : 'Save table and start Step 2',
+            () => {
+              if (logged !== table) {
+                onAddLabEntry({
+                  sessionId: 5,
+                  sessionTitle: session.title,
+                  title: 'Mutation Makers comparison table',
+                  originalDna: original,
+                  notes: table,
+                });
+                setLogged(table);
+              }
+              move('identify', identify.prompt);
+            },
+          )}
+        </section>
+      )}
+      {step === 2 && phase === 'identify' && (
+        <Round
+          round={identify}
+          title="Which mutation is it?"
+          guide={
+            <LessonVoice
+              voice={
+                identify.picked === null
+                  ? { ...voice, caption: 'Compare the two rows. What changed?' }
+                  : voice
+              }
+              on={narrationOn}
+            />
+          }
+          footer={
+            <button className="mut-secondary" onClick={() => move('table', compare)}>
+              Review my table
+            </button>
+          }
+          finish={
+            <>
+              <p>
+                A gene mutation affects a gene. A chromosomal mutation can affect a larger section
+                or the number of chromosomes. Changes may be harmful, helpful or have no noticeable
+                effect.
+              </p>
+              <Discussion items={discuss} />
+              {next('I am a scientist', () => go(3))}
+            </>
+          }
+        >
+          <div className="mut-board">
+            <span>Step 2 · Original</span>
+            <Sequence text={cases[identify.index][0]} />
+            <span>Changed copy</span>
+            <Sequence text={cases[identify.index][1]} />
+          </div>
+        </Round>
+      )}
+      {step === 3 && (
+        <section className="lesson-panel org-sheet mut-scientist">
+          <div className="lesson-heading">
+            <h2>I am a scientist</h2>
+            <span>Red blood cells</span>
+          </div>
+          <CellChange />
+          {guide}
+          <div className="mut-starters" role="group" aria-label="Sentence starters">
+            {starters.map((v, i) => (
+              <button
+                key={v}
+                aria-pressed={starter === i}
+                onClick={() => {
+                  setStarter(i);
+                  voice.read(scientist + ' ' + v + '…');
+                }}
+              >
+                {v}…
+              </button>
+            ))}
+          </div>
+          <label>
+            Finish your sentence
+            <GrowingTextarea
+              rows={2}
+              value={note}
+              maxLength={500}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Write your reason or share it aloud."
+            />
+          </label>
+          {next(
+            note.trim() && reflection !== saved
+              ? 'Save reflection and start check'
+              : note.trim()
+                ? 'Start knowledge check'
+                : 'I shared my answer aloud',
+            () => {
+              if (note.trim() && saved !== reflection) {
+                onAddLabEntry({
+                  sessionId: 5,
+                  sessionTitle: session.title,
+                  title: 'I am a scientist',
+                  originalDna: 'GAG',
+                  mutatedDna: 'GTG',
+                  notes: reflection,
+                });
+                setSaved(reflection);
+              }
+              go(4);
+            },
+          )}
+        </section>
+      )}
+      {quiz.content}
     </div>
   );
 }

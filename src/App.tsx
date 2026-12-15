@@ -1,21 +1,17 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Award,
   BookOpen,
-  CheckCircle2,
-  Cpu,
   Dna,
   Grid,
-  Lock,
   LockOpen,
   Settings,
-  Smartphone,
-  Sparkles,
   WifiOff,
 } from 'lucide-react';
-import { SESSIONS, GENE_SCENARIOS } from './lib/curriculum';
+import { SessionHub, Welcome } from './components/Home';
+import { SESSIONS } from './lib/curriculum';
 import {
+  firstActivity,
   getDefaultGeneBadges,
   loadInitialState,
   loadProfileData,
@@ -62,14 +58,6 @@ const Session6Chromosomal = lazy(() => import('./sessions/Session6Chromosomal'))
 const Session7Beneficial = lazy(() => import('./sessions/Session7Beneficial'));
 const Session8Outcomes = lazy(() => import('./sessions/Session8Outcomes'));
 
-const FUN_NAMES = [
-  'Helix Explorer',
-  'Codon Scout',
-  'Gene Detective',
-  'Base Builder',
-  'Ribbon Runner',
-  'Team Nucleotide',
-];
 
 const SESSION_COMPONENTS: Record<number, React.LazyExoticComponent<React.ComponentType<SessionComponentProps>>> = {
   1: Session1Anatomy,
@@ -82,26 +70,23 @@ const SESSION_COMPONENTS: Record<number, React.LazyExoticComponent<React.Compone
   8: Session8Outcomes,
 };
 
+const teacherDemo = typeof window !== 'undefined' && /^\/teacher\/?$/.test(window.location.pathname);
+
 export default function App() {
   const [store, setStore] = useState<WobbleStoreState>(() => {
-    const initial = loadInitialState();
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('autostart') === '1' && !initial.nickname) {
-        return { ...initial, nickname: 'Explorer' };
-      }
-    }
-    return initial;
+    const autostart = new URLSearchParams(window.location.search).get('autostart') === '1';
+    return loadInitialState(teacherDemo, autostart ? 'Explorer' : '');
   });
 
-  const [nickDraft, setNickDraft] = useState(store.nickname || '');
-  const [nickError, setNickError] = useState('');
-  const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState<number | null>(
+    store.checkpoint?.open ? store.highestCompleted + 1 : null,
+  );
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const [codonOpen, setCodonOpen] = useState(false);
   const [codonTarget, setCodonTarget] = useState<string | undefined>(undefined);
   const [labLogOpen, setLabLogOpen] = useState(false);
-  const [teacherOpen, setTeacherOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutOpen, setShortcutOpen] = useState(false);
 
   const [cheerMsg, setCheerMsg] = useState<string | null>(null);
@@ -111,12 +96,18 @@ export default function App() {
   const { isOnline, offlineReady } = useOnlineStatus();
   const deviceProfile = useDeviceProfile(store.graphicsPref);
 
-  // Sync audio toggles & localStorage persistence
-  useEffect(() => {
+  // Commit before the next paint, including the last interaction before closing.
+  React.useLayoutEffect(() => {
     setSfxEnabled(store.sfxOn);
     setNarrationEnabled(store.narrationOn);
-    persistState(store);
+    setSaveFailed(!persistState(store, teacherDemo));
   }, [store]);
+
+  useEffect(() => {
+    if (store.nickname && !teacherDemo) {
+      navigator.storage?.persist?.().catch(() => false);
+    }
+  }, [store.nickname]);
 
   // iOS Safari first-tap audio unlock
   useEffect(() => {
@@ -126,18 +117,6 @@ export default function App() {
     };
     window.addEventListener('pointerdown', unlock, { passive: true });
     return () => window.removeEventListener('pointerdown', unlock);
-  }, []);
-
-  // Teacher shortcut: Ctrl+Shift+T
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't') {
-        e.preventDefault();
-        setTeacherOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const triggerCheer = useCallback((msg: string) => {
@@ -150,14 +129,7 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [cheerMsg]);
 
-  const handleStartWithNickname = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = nickDraft.trim().slice(0, 24);
-    if (!cleaned) {
-      setNickError('Enter a short nickname or tap "Surprise me!"');
-      return;
-    }
-    setNickError('');
+  const handleStartWithNickname = (cleaned: string) => {
     playSuccessSfx();
     const loaded = loadProfileData(cleaned, {
       graphicsPref: store.graphicsPref,
@@ -165,8 +137,9 @@ export default function App() {
       sfxOn: store.sfxOn,
       teacherUnlockedAll: store.teacherUnlockedAll,
     });
+    setActiveSessionId(loaded.checkpoint?.open ? loaded.highestCompleted + 1 : null);
     setStore(loaded);
-    triggerCheer(`Welcome, ${cleaned}!`);
+    window.scrollTo(0, 0);
   };
 
   const handleAddLabEntry = useCallback(
@@ -178,7 +151,7 @@ export default function App() {
       };
       setStore((prev) => ({
         ...prev,
-        labNotebook: [full, ...prev.labNotebook].slice(0, 60),
+        labNotebook: [full, ...prev.labNotebook],
       }));
     },
     [],
@@ -189,24 +162,21 @@ export default function App() {
       ...prev,
       geneBadges: { ...prev.geneBadges, [gene]: true },
     }));
-    setConfettiKey((k) => k + 1);
   }, []);
 
   const handleSessionComplete = useCallback(
     (sessionId: number) => {
+      window.scrollTo({ top: 0, behavior: "instant" });
       playCelebrationSfx();
       setConfettiKey((k) => k + 1);
       setStore((prev) => ({
         ...prev,
+        checkpoint: sessionId > prev.highestCompleted ? undefined : prev.checkpoint,
         highestCompleted: Math.max(prev.highestCompleted, sessionId),
       }));
-      triggerCheer(
-        sessionId < 8
-          ? `Session ${sessionId} complete! Session ${sessionId + 1} unlocked!`
-          : 'All 8 WOBBLE BASE sessions mastered!',
-      );
+      setCheerMsg(null);
     },
-    [triggerCheer],
+    [],
   );
 
   const handleToggleGraphicsMode = useCallback(() => {
@@ -227,6 +197,9 @@ export default function App() {
     if (!unlocked) return;
     playTapSfx();
     stopSpeaking();
+    if (!teacherDemo && sessionId === store.highestCompleted + 1) {
+      setStore(prev => ({ ...prev, checkpoint: { ...(prev.checkpoint ?? firstActivity), open: true } }));
+    }
     setActiveSessionId(sessionId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -234,7 +207,12 @@ export default function App() {
   const backToHub = () => {
     playTapSfx();
     stopSpeaking();
+    setCheerMsg(null);
+    setConfettiKey(0);
     setActiveSessionId(null);
+    setStore(prev => prev.checkpoint?.open
+      ? { ...prev, checkpoint: { ...prev.checkpoint, open: false } }
+      : prev);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -245,115 +223,18 @@ export default function App() {
     ? SESSION_COMPONENTS[activeSessionId]
     : null;
 
-  const badgeCount = Object.values(store.geneBadges).filter(Boolean).length;
-
-  /* ---------- Welcome / Nickname Gate ---------- */
-  if (!store.nickname) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center p-4">
-        <div className="w-full max-w-md wb-card p-6 sm:p-7 space-y-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#FF4FA3] border-2 border-[#241C47] flex items-center justify-center shadow-[0_3px_0_#241C47]">
-                <Dna className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-extrabold tracking-tight text-[#241C47] leading-none">
-                  WOBBLE BASE
-                </h1>
-                <p className="text-xs font-bold text-[#58507A] mt-0.5">
-                  Grade 9 DNA & Mutation Lab
-                </p>
-              </div>
-            </div>
-            {!isInstalled && (
-              <button
-                type="button"
-                onClick={() => setShortcutOpen(true)}
-                className="min-h-[40px] px-3 rounded-xl border-2 border-[#241C47] bg-[#EEF6FF] text-xs font-extrabold text-[#241C47] flex items-center gap-1 whitespace-nowrap"
-              >
-                <Smartphone className="w-3.5 h-3.5" /> Shortcut
-              </button>
-            )}
-          </div>
-
-          <p className="text-sm sm:text-[15px] text-[#241C47] leading-relaxed">
-            Explore an interactive 3D DNA double helix, run live replication and mutation labs
-            across all <strong>8 Grade 9 sessions</strong>, and record your findings—100% inside
-            your browser, even offline.
-          </p>
-
-          <form onSubmit={handleStartWithNickname} className="space-y-3">
-            <div>
-              <label
-                htmlFor="wb-nickname"
-                className="block text-xs font-extrabold uppercase tracking-wider text-[#58507A] mb-1.5"
-              >
-                Learner or Group Nickname
-              </label>
-              <input
-                id="wb-nickname"
-                type="text"
-                maxLength={24}
-                value={nickDraft}
-                onChange={(e) => {
-                  setNickDraft(e.target.value);
-                  setNickError('');
-                }}
-                placeholder="e.g., Alex or Group 2"
-                className="w-full min-h-[48px] px-3.5 rounded-2xl border-2 border-[#241C47] bg-[#FAF9FF] text-base font-bold text-[#241C47] focus:bg-white"
-              />
-              {nickError && (
-                <p className="text-xs font-bold text-[#D4235F] mt-1">{nickError}</p>
-              )}
-            </div>
-
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="wb-btn flex-1 min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-              >
-                Start Exploring
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playTapSfx();
-                  const random = FUN_NAMES[Math.floor(Math.random() * FUN_NAMES.length)];
-                  setNickDraft(random);
-                  setNickError('');
-                }}
-                className="wb-btn min-h-[48px] px-3.5 py-3 rounded-2xl bg-[#FFD23F] text-[#241C47] font-extrabold text-xs sm:text-sm whitespace-nowrap flex items-center gap-1"
-              >
-                <Sparkles className="w-4 h-4" /> Surprise me!
-              </button>
-            </div>
-          </form>
-
-          <p className="text-xs text-[#58507A] leading-snug">
-            Progress and lab notes stay strictly on this phone—no login, no personal data sent
-            online.
-          </p>
-        </div>
-
-        <ShortcutGuideSheet
-          open={shortcutOpen}
-          isInstallable={isInstallable}
-          isInstalled={isInstalled}
-          isIOS={isIOS}
-          offlineReady={offlineReady}
-          onInstall={install}
-          onClose={() => setShortcutOpen(false)}
-        />
-      </div>
-    );
-  }
+  if (!store.nickname) return <Welcome start={handleStartWithNickname} />;
 
   /* ---------- Main Mobile-First Workspace ---------- */
   return (
-    <div className="min-h-dvh flex flex-col">
-      {/* Compact Sticky Top Bar (52px on mobile) */}
-      <header className="sticky top-0 z-30 h-[52px] sm:h-[58px] bg-white border-b-[2.5px] border-[#241C47] print:hidden">
+    <div className="min-h-dvh flex flex-col" data-in-session={!!activeSessionMeta}>
+      {saveFailed && (
+        <div role="alert" className="bg-amber-100 px-3 py-2 text-xs">
+          Changes could not be saved. Storage may be full, blocked or changed in another tab.
+        </div>
+      )}
+      {/* Compact sticky header */}
+      <header className="sticky top-0 z-30 h-[calc(56px+env(safe-area-inset-top))] pt-safe sm:h-[calc(60px+env(safe-area-inset-top))] bg-white border-b border-[#dedbe6] print:hidden">
         <div className="max-w-6xl mx-auto h-full px-3 sm:px-5 flex items-center justify-between gap-2">
           {/* Left: Brand or Back to Hub */}
           <div className="flex items-center gap-2 min-w-0">
@@ -361,19 +242,17 @@ export default function App() {
               <button
                 type="button"
                 onClick={backToHub}
-                className="min-h-[40px] px-2.5 rounded-xl border-2 border-[#241C47] bg-[#FAF9FF] hover:bg-[#FFD23F] font-extrabold text-xs sm:text-sm text-[#241C47] flex items-center gap-1 whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-2.5 border-0 bg-transparent hover:text-[#52359a] font-extrabold text-xs sm:text-sm text-[#241C47] flex items-center gap-1 whitespace-nowrap shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Hub</span>
               </button>
             ) : (
-              <div className="w-8 h-8 rounded-xl bg-[#FF4FA3] border-2 border-[#241C47] flex items-center justify-center shrink-0">
-                <Dna className="w-4 h-4 text-white" />
-              </div>
+              <Dna className="w-6 h-6 text-[#bf166a] shrink-0" aria-hidden="true" />
             )}
             <span className="font-extrabold text-sm sm:text-base tracking-tight text-[#241C47] truncate">
               {activeSessionMeta
-                ? `S${activeSessionMeta.id}: ${activeSessionMeta.shortTitle}`
+                ? <><span className="sm:hidden">Session {activeSessionMeta.id}</span><span className="hidden sm:inline">S{activeSessionMeta.id}: {activeSessionMeta.shortTitle}</span></>
                 : 'WOBBLE BASE'}
             </span>
           </div>
@@ -387,7 +266,7 @@ export default function App() {
                 setCodonTarget(undefined);
                 setCodonOpen(true);
               }}
-              className="min-h-[40px] px-3 rounded-xl border-2 border-[#241C47] bg-[#FAF9FF] hover:bg-[#EEF6FF] font-extrabold text-xs text-[#241C47] flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] px-3 rounded-xl border border-[#d4d1df] bg-[#FAF9FF] hover:bg-[#EEF6FF] font-extrabold text-xs text-[#241C47] flex items-center gap-1.5 whitespace-nowrap"
             >
               <Grid className="w-4 h-4 text-[#2FA8FF]" /> Codon Chart
             </button>
@@ -397,7 +276,7 @@ export default function App() {
                 playTapSfx();
                 setLabLogOpen(true);
               }}
-              className="min-h-[40px] px-3 rounded-xl border-2 border-[#241C47] bg-[#FAF9FF] hover:bg-[#EEF6FF] font-extrabold text-xs text-[#241C47] flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] px-3 rounded-xl border border-[#d4d1df] bg-[#FAF9FF] hover:bg-[#EEF6FF] font-extrabold text-xs text-[#241C47] flex items-center gap-1.5 whitespace-nowrap"
             >
               <BookOpen className="w-4 h-4 text-[#22C58B]" /> Lab Log ({store.labNotebook.length})
             </button>
@@ -405,9 +284,9 @@ export default function App() {
               type="button"
               onClick={() => {
                 playTapSfx();
-                setTeacherOpen(true);
+                setSettingsOpen(true);
               }}
-              className={`min-h-[40px] px-3 rounded-xl border-2 border-[#241C47] font-extrabold text-xs flex items-center gap-1.5 whitespace-nowrap ${
+              className={`min-h-[40px] px-3 rounded-xl border border-[#d4d1df] font-extrabold text-xs flex items-center gap-1.5 whitespace-nowrap ${
                 store.teacherUnlockedAll
                   ? 'bg-[#DCFCE7] text-[#14532D]'
                   : 'bg-[#FAF9FF] hover:bg-[#FFD23F] text-[#241C47]'
@@ -418,192 +297,29 @@ export default function App() {
               ) : (
                 <Settings className="w-4 h-4" />
               )}
-              Teacher
+              {teacherDemo ? 'Teacher' : 'Settings'}
             </button>
           </nav>
 
-          {/* Right: Quiet Offline indicator + 3D/Lite Quick Switch + Optional Shortcut */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {!isOnline && (
-              <span
-                className="text-xs font-extrabold text-[#B45309] flex items-center gap-1 px-1.5"
-                title="Offline mode active"
-              >
-                <WifiOff className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Offline</span>
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={handleToggleGraphicsMode}
-              title="Toggle between 3D WebGL and Lite 2D mode"
-              className="min-h-[38px] px-2.5 rounded-xl border-2 border-[#241C47] bg-[#FAF9FF] hover:bg-[#FFD23F] font-extrabold text-xs text-[#241C47] flex items-center gap-1 whitespace-nowrap"
-            >
-              <Cpu className="w-3.5 h-3.5 text-[#7C5CFF]" />
-              {deviceProfile.activeMode === '3d' ? '3D' : 'Lite'}
-            </button>
-            {!isInstalled && (
-              <button
-                type="button"
-                onClick={() => {
-                  playTapSfx();
-                  setShortcutOpen(true);
-                }}
-                aria-label="Add phone shortcut and offline info"
-                className="min-h-[38px] px-2.5 rounded-xl border-2 border-[#241C47] bg-[#FFD23F] text-[#241C47] font-extrabold text-xs flex items-center gap-1 whitespace-nowrap"
-              >
-                <Smartphone className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Add Shortcut</span>
-              </button>
-            )}
-          </div>
+          {!isOnline && (
+            <span className="text-xs font-semibold text-[#964709] flex items-center gap-1">
+              <WifiOff size={15} /> Offline
+            </span>
+          )}
         </div>
       </header>
 
       {/* Main Content Area (padded for fixed mobile bottom tab bar) */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-5 pt-4 pb-24 lg:pb-10">
         {!activeSessionMeta ? (
-          /* ---------- 8-Session Mobile-First Hub ---------- */
-          <div className="space-y-5">
-            {/* Compact Welcome & Progress Banner */}
-            <section className="wb-card p-4 sm:p-6 space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#D91C79]">
-                    Grade 9 Science · DNA, Genes & Mutations
-                  </p>
-                  <h1 className="text-xl sm:text-2xl font-extrabold text-[#241C47] mt-0.5">
-                    Ready to explore, {store.nickname}?
-                  </h1>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setStore((prev) => ({ ...prev, nickname: '' }));
-                  }}
-                  className="text-xs font-bold text-[#58507A] underline min-h-[36px] px-1"
-                >
-                  Switch learner
-                </button>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs sm:text-sm font-extrabold text-[#241C47]">
-                  <span>
-                    Progress: {store.highestCompleted} / 8 Sessions
-                    {store.teacherUnlockedAll ? ' · Teacher Mode ON' : ''}
-                  </span>
-                  <span className="font-mono tabular-nums text-[#0F8F55]">
-                    {Math.round((store.highestCompleted / 8) * 100)}%
-                  </span>
-                </div>
-                <div className="h-3 w-full bg-[#EDE9FE] rounded-full border-2 border-[#241C47] overflow-hidden">
-                  <div
-                    className="h-full bg-[#22C58B] transition-all duration-300"
-                    style={{ width: `${(store.highestCompleted / 8) * 100}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Compact Gene Mastery Strip */}
-              <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#58507A]">
-                <span className="flex items-center gap-1.5 text-[#241C47]">
-                  <Award className="w-4 h-4 text-[#D91C79]" />
-                  Session 8 Gene Badges ({badgeCount}/4):{' '}
-                  {GENE_SCENARIOS.map((g) => (
-                    <span
-                      key={g.id}
-                      className={`font-mono font-extrabold ${
-                        store.geneBadges[g.id] ? 'text-[#0F8F55]' : 'text-[#58507A]/50'
-                      }`}
-                    >
-                      {g.id}
-                    </span>
-                  )).reduce<React.ReactNode[]>((acc, el, i) => {
-                    if (i > 0) acc.push(<span key={`sep-${i}`}>·</span>);
-                    acc.push(el);
-                    return acc;
-                  }, [])}
-                </span>
-                <span>
-                  {offlineReady ? 'Offline cache ready' : 'In-browser offline mode'}
-                </span>
-              </div>
-            </section>
-
-            {/* 8 Curriculum Session Cards */}
-            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {SESSIONS.map((s) => {
-                const completed = s.id <= store.highestCompleted;
-                const unlocked =
-                  store.teacherUnlockedAll || s.id <= store.highestCompleted + 1;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    disabled={!unlocked}
-                    onClick={() => openSession(s.id)}
-                    className={`wb-card p-4 text-left flex flex-col justify-between gap-3 transition-transform active:scale-[0.99] ${
-                      unlocked
-                        ? 'hover:-translate-y-0.5 cursor-pointer'
-                        : 'opacity-65 cursor-not-allowed'
-                    }`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold uppercase tracking-wider text-[#58507A]">
-                          Session {s.id} · {s.topicTag}
-                        </span>
-                        {completed ? (
-                          <CheckCircle2 className="w-5 h-5 text-[#0F8F55] shrink-0" />
-                        ) : unlocked ? (
-                          <span
-                            className="w-3 h-3 rounded-full border-2 border-[#241C47] shrink-0"
-                            style={{ backgroundColor: s.accent }}
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Lock className="w-4 h-4 text-[#58507A] shrink-0" />
-                        )}
-                      </div>
-
-                      <h2 className="text-base sm:text-lg font-extrabold text-[#241C47] leading-snug">
-                        {s.title}
-                      </h2>
-                      <p className="text-xs sm:text-sm text-[#58507A] leading-snug">
-                        {s.summary}
-                      </p>
-                    </div>
-
-                    <div className="pt-2 border-t border-[#EDE9FE] flex items-center justify-between text-xs font-extrabold">
-                      <span className={unlocked ? 'text-[#D91C79]' : 'text-[#58507A]'}>
-                        {completed
-                          ? 'Review Session →'
-                          : unlocked
-                          ? 'Open Interactive Lab →'
-                          : `Complete Session ${s.id - 1} to unlock`}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </section>
-          </div>
+          <SessionHub
+            store={store}
+            teacherDemo={teacherDemo}
+            openSession={openSession}
+          />
         ) : (
           /* ---------- Active Session Workspace ---------- */
           <div className="space-y-4">
-            <div className="space-y-1">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-[#58507A]">
-                Session {activeSessionMeta.id} of 8 · {activeSessionMeta.topicTag}
-              </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-[#241C47]">
-                {activeSessionMeta.title}
-              </h1>
-              <p className="text-xs sm:text-sm text-[#58507A]">
-                {activeSessionMeta.competency}
-              </p>
-            </div>
 
             <Suspense
               fallback={
@@ -614,12 +330,16 @@ export default function App() {
             >
               {ActiveSessionComponent && (
                 <ActiveSessionComponent
+                  key={activeSessionMeta.id}
                   session={activeSessionMeta}
+                  checkpoint={activeSessionId === store.highestCompleted + 1 ? store.checkpoint : undefined}
+                  onCheckpoint={checkpoint => setStore(prev => ({ ...prev, checkpoint }))}
                   nickname={store.nickname}
                   teacherUnlocked={store.teacherUnlockedAll}
                   activeGraphicsMode={deviceProfile.activeMode}
                   maxDpr={deviceProfile.maxDpr}
                   narrationOn={store.narrationOn}
+                  onToggleNarration={() => setStore(prev => ({ ...prev, narrationOn: !prev.narrationOn }))}
                   geneBadges={store.geneBadges}
                   onToggleGraphicsMode={handleToggleGraphicsMode}
                   onForceLite2D={handleForceLite2D}
@@ -640,12 +360,12 @@ export default function App() {
         )}
       </main>
 
-      {/* Compact Fixed Mobile Bottom Tab Bar (58px + safe-area; hidden on lg desktop) */}
+      {/* Compact Fixed Mobile Bottom Tab Bar (52px + safe-area; hidden on lg desktop) */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t-[2.5px] border-[#241C47] pb-safe print:hidden"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#dedbe6] pb-safe print:hidden"
       >
-        <div className="grid grid-cols-4 h-[58px]">
+        <div className="grid grid-cols-4 h-[52px] [&_svg]:size-[18px]">
           <button
             type="button"
             onClick={backToHub}
@@ -687,10 +407,10 @@ export default function App() {
             type="button"
             onClick={() => {
               playTapSfx();
-              setTeacherOpen(true);
+              setSettingsOpen(true);
             }}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
-              teacherOpen || store.teacherUnlockedAll ? 'text-[#0F8F55]' : 'text-[#58507A]'
+              settingsOpen || store.teacherUnlockedAll ? 'text-[#0F8F55]' : 'text-[#58507A]'
             }`}
           >
             {store.teacherUnlockedAll ? (
@@ -698,7 +418,7 @@ export default function App() {
             ) : (
               <Settings className="w-5 h-5" />
             )}
-            <span>Teacher</span>
+            <span>{teacherDemo ? 'Teacher' : 'Settings'}</span>
           </button>
         </div>
       </nav>
@@ -725,14 +445,21 @@ export default function App() {
       />
 
       <TeacherSettingsSheet
-        open={teacherOpen}
+        teacherDemo={teacherDemo}
+        open={settingsOpen && !shortcutOpen}
+        onSwitchLearner={() => {
+          setSettingsOpen(false);
+          backToHub();
+          setStore(prev => ({ ...prev, nickname: '' }));
+        }}
+        onOpenShortcut={() => setShortcutOpen(true)}
         store={store}
         activeGraphicsMode={deviceProfile.activeMode}
         isLowSpec={deviceProfile.isLowSpec}
         onToggleTeacherUnlock={() =>
           setStore((prev) => ({
             ...prev,
-            teacherUnlockedAll: !prev.teacherUnlockedAll,
+            teacherUnlockedAll: teacherDemo && !prev.teacherUnlockedAll,
           }))
         }
         onSetGraphicsPref={(pref) =>
@@ -742,15 +469,17 @@ export default function App() {
         onToggleNarration={() =>
           setStore((prev) => ({ ...prev, narrationOn: !prev.narrationOn }))
         }
-        onResetProgress={() =>
+        onResetProgress={() => {
+          backToHub();
           setStore((prev) => ({
             ...prev,
             highestCompleted: 0,
+            checkpoint: undefined,
             geneBadges: getDefaultGeneBadges(),
             labNotebook: [],
-          }))
-        }
-        onClose={() => setTeacherOpen(false)}
+          }));
+        }}
+        onClose={() => setSettingsOpen(false)}
       />
 
       <ShortcutGuideSheet
@@ -764,7 +493,7 @@ export default function App() {
       />
 
       <WobbleCompanion message={cheerMsg} />
-      <ConfettiBurst burstKey={confettiKey} />
+      {confettiKey > 0 && <ConfettiBurst burstKey={confettiKey} />}
     </div>
   );
 }

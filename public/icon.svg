@@ -1,20 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#241C47"/>
-  <rect x="28" y="28" width="456" height="456" rx="92" fill="#FAF9FF" stroke="#241C47" stroke-width="12"/>
-  <g stroke="#241C47" stroke-width="14" stroke-linecap="round">
-    <line x1="158" y1="136" x2="354" y2="136" stroke="#2FA8FF" stroke-width="24"/>
-    <line x1="196" y1="204" x2="316" y2="204" stroke="#FF4FA3" stroke-width="24"/>
-    <line x1="196" y1="308" x2="316" y2="308" stroke="#22C58B" stroke-width="24"/>
-    <line x1="158" y1="376" x2="354" y2="376" stroke="#FFD23F" stroke-width="24"/>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#5236b3"/>
+  <g transform="rotate(40 32 32)" fill="none" stroke-linecap="round" stroke-width="5">
+    <path d="M19 15H45M19 49H45" stroke="#ffd35a"/>
+    <path d="M23 23H41M23 41H41" stroke="#ff87b8"/>
+    <path d="M18 10C18 34 46 30 46 54" stroke="#67f0d5" stroke-width="7"/>
+    <path d="M46 10C46 34 18 30 18 54" stroke="white" stroke-width="7"/>
   </g>
-  <path d="M148 92 C148 190 364 210 364 256 C364 302 148 322 148 420" fill="none" stroke="#7C5CFF" stroke-width="28" stroke-linecap="round"/>
-  <path d="M364 92 C364 190 148 210 148 256 C148 302 364 322 364 420" fill="none" stroke="#FF8A2B" stroke-width="28" stroke-linecap="round"/>
-  <circle cx="148" cy="136" r="22" fill="#7C5CFF" stroke="#241C47" stroke-width="10"/>
-  <circle cx="364" cy="136" r="22" fill="#FF8A2B" stroke="#241C47" stroke-width="10"/>
-  <circle cx="148" cy="376" r="22" fill="#7C5CFF" stroke="#241C47" stroke-width="10"/>
-  <circle cx="364" cy="376" r="22" fill="#FF8A2B" stroke="#241C47" stroke-width="10"/>
-  <circle cx="256" cy="256" r="46" fill="#FFD23F" stroke="#241C47" stroke-width="12"/>
-  <circle cx="240" cy="248" r="7" fill="#241C47"/>
-  <circle cx="272" cy="248" r="7" fill="#241C47"/>
-  <path d="M238 268 Q256 284 274 268" fill="none" stroke="#241C47" stroke-width="8" stroke-linecap="round"/>
 </svg>

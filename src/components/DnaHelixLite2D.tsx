@@ -26,7 +26,7 @@ export const DnaHelixLite2D: React.FC<DnaHelixLite2DProps> = ({
   const dragRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (paused || spinSpeed <= 0.01) return;
+    if (paused || untwist > 0.98 || spinSpeed <= 0.01) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -37,7 +37,7 @@ export const DnaHelixLite2D: React.FC<DnaHelixLite2DProps> = ({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [paused, spinSpeed]);
+  }, [paused, spinSpeed, untwist]);
 
   const W = 380;
   const H = 430;
@@ -72,7 +72,7 @@ export const DnaHelixLite2D: React.FC<DnaHelixLite2DProps> = ({
     <svg
       viewBox={`0 0 ${W} ${H}`}
       data-testid="dna-lite2d-viewport"
-      className="w-full h-full select-none touch-pan-y cursor-grab active:cursor-grabbing bg-[#EDF4FF]"
+      className="w-full h-full select-none touch-pan-y cursor-grab active:cursor-grabbing"
       role="img"
       aria-label="Interactive Lite 2D DNA double helix molecular model"
       onPointerDown={(e) => {
@@ -172,9 +172,10 @@ export const DnaHelixLite2D: React.FC<DnaHelixLite2DProps> = ({
           const minX = Math.min(startX, endX);
           const span = Math.abs(endX - startX);
           if (span < 12) return null;
-          const h = active ? 18 : 14;
+          const h = active ? 23 : 19;
           return (
             <g
+              opacity={selectedPart && !active ? 0.32 : 1}
               className="cursor-pointer"
               onClick={() => onSelectPart({ kind: 'base', base, pairIndex: i })}
             >
@@ -214,12 +215,12 @@ export const DnaHelixLite2D: React.FC<DnaHelixLite2DProps> = ({
                   strokeWidth={active ? 3 : 1.8}
                 />
               )}
-              {span > 32 && (
+              {span > 44 && (
                 <text
                   x={minX + span / 2}
-                  y={y + 4}
+                  y={y + 5}
                   textAnchor="middle"
-                  fontSize="11"
+                  fontSize="14"
                   fontWeight="900"
                   fill="#241C47"
                   className="pointer-events-none"
@@ -288,6 +289,7 @@ export const DnaHelixLite2D: React.FC<DnaHelixLite2DProps> = ({
               return (
                 <g
                   key={strandIdx}
+                  opacity={selectedPart && !sugarActive ? 0.4 : 1}
                   className="cursor-pointer"
                   onClick={() => onSelectPart({ kind: 'sugar', pairIndex: i })}
                 >
@@ -309,6 +311,7 @@ export const DnaHelixLite2D: React.FC<DnaHelixLite2DProps> = ({
                 return (
                   <g
                     key={strandIdx}
+                    opacity={selectedPart && !phosActive ? 0.4 : 1}
                     className="cursor-pointer"
                     onClick={() => onSelectPart({ kind: 'phosphate', pairIndex: i })}
                   >

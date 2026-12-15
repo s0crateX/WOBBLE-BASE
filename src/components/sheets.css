@@ -1,0 +1,193 @@
+﻿body:has(.tool-sheet[open]) { overflow: hidden; }
+.tool-sheet {
+  --accent: #5539b4;
+  --line: #dedbe9;
+  --soft: #f5f3fc;
+  --pad: 14px;
+  margin: auto auto 0;
+  width: min(100%, 560px);
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  background: white;
+  color: var(--color-ink);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.tool-sheet::backdrop { background: rgb(28 21 57 / 46%); }
+.sheet-panel { display: flex; flex-direction: column; max-height: 92dvh; }
+.sheet-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+.sheet-heading h2 { font-size: 16px; font-weight: 750; }
+.sheet-panel h3 { font-size: 13px; font-weight: 700; }
+.sheet-heading p, .device-options p, .empty-log, .codon-result p {
+  color: var(--color-ink-muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pad) var(--pad) calc(var(--pad) + env(safe-area-inset-bottom));
+}
+.tool-sheet button {
+  cursor: pointer;
+  min-height: 36px;
+  border-radius: var(--radius-control);
+}
+.tool-sheet button:disabled { opacity: .5; cursor: default; }
+.sheet-heading button, .codon-result button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.tool-sheet button:active:not(:disabled) { opacity: .76; }
+.device-options > * + * { border-top: 1px solid var(--line); }
+.device-options > section { padding-block: 12px; }
+.device-options > section:first-child { padding-top: 0; }
+.device-options > button, .device-options > div > button {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  font-weight: 600;
+  min-height: 44px;
+  border-radius: 0;
+}
+.device-options button svg:last-child:not(:first-child) { margin-left: auto; flex-shrink: 0; }
+.device-options [role=switch]::after {
+  content: '';
+  margin-left: auto;
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 10px center, white 7px, transparent 8px) #77728b;
+}
+.device-options [aria-checked=true]::after {
+  background: radial-gradient(circle at 24px center, white 7px, transparent 8px) var(--accent);
+}
+.mode-choice, .sheet-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.mode-choice { padding: 3px; background: var(--soft); border-radius: var(--radius-control); }
+.mode-choice button, .sheet-actions button, .lab-log form button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  font-size: 12px;
+  font-weight: 650;
+}
+.sheet-actions button { color: var(--accent); border: 1px solid var(--line); }
+.tool-sheet button[aria-pressed=true], .lab-log form button { background: var(--accent); color: white; }
+.device-options .danger-link { color: #b41949; }
+.sheet-actions .danger { color: white; background: #b41949; }
+.lab-log form { display: grid; gap: 8px; }
+.lab-log :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #938da9;
+  padding: 7px 10px;
+  border-radius: var(--radius-control);
+  font-size: 16px;
+  resize: vertical;
+}
+.lab-log ::placeholder { font-size: 13px; color: #645e79; }
+.lab-log form button { justify-self: end; padding: 0 14px; }
+.lab-log .empty-log { margin-top: 14px; padding: 12px; background: var(--soft); border-radius: 4px; }
+.lab-log .sheet-actions { padding-top: 12px; border-top: 1px solid var(--line); }
+.log-entry { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.base-picker { display: grid; gap: 5px; }
+.base-picker > div {
+  display: grid;
+  grid-template-columns: 62px repeat(4, 1fr);
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.base-picker small { display: block; font-size: 11px; color: var(--color-ink-muted); }
+.base-picker button {
+  font-weight: 700;
+  font-size: 14px;
+  background: var(--color-canvas);
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+}
+.codon-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  background: #f0edff;
+  padding: 10px;
+  margin: 12px 0;
+  border-radius: var(--radius-control);
+  position: sticky;
+  top: calc(-1 * var(--pad));
+  z-index: 1;
+  box-shadow: 0 3px white;
+}
+.codon-result code { color: var(--accent); margin-right: 5px; font-size: 15px; }
+.codon-result h3 span { color: #126347; margin-left: 5px; font-size: 12px; }
+.codon-result button { background: white; }
+.reference-heading { margin-bottom: 6px; }
+.codon-table { width: 100%; table-layout: fixed; font-size: 11px; }
+.codon-table :is(td, th) { border: 1px solid var(--line); padding: 2px; }
+.codon-table th { background: var(--soft); padding-block: 6px; }
+.codon-table th:first-child { width: 30px; }
+.codon-table button {
+  scroll-margin-top: 100px;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-evenly;
+  font-weight: 600;
+  margin-block: 1px;
+}
+.codon-table button span { font-weight: 500; }
+.codon-table .start { background: #dcfce7; color: #14532d; }
+.codon-table .stop { background: #ffe4ec; color: #881337; }
+@media (width < 380px) {
+  .tool-sheet { --pad: 10px; }
+  .codon-table button { flex-direction: column; line-height: 1.2; min-height: 38px; }
+}
+@media (width >= 40rem) {
+  .tool-sheet { margin: auto; border-radius: var(--radius-panel); --pad: 18px; }
+  .lab-log :is(input, textarea) { font-size: 14px; }
+  .codon-table { font-size: 12px; }
+}
+@media (hover: hover) {
+  .tool-sheet button:hover:not(:disabled, [aria-pressed=true], .danger, [type=submit]) {
+    background-color: #ece8fc;
+  }
+}
+@media print {
+  body:has(.lab-log) { overflow: visible; }
+  body:has(.lab-log) :is(header, main, nav) { display: none; }
+  .tool-sheet:has(.lab-log), .sheet-panel, .sheet-body {
+    display: block;
+    position: static;
+    overflow: visible;
+    max-height: none;
+    width: 100%;
+  }
+  .tool-sheet::backdrop { background: transparent; }
+  .tool-sheet:has(.lab-log) :is(button, form, .sheet-actions, .log-clear) { display: none; }
+  .log-entry { break-inside: avoid; }
+}

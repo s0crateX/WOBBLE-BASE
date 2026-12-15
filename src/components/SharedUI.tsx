@@ -1,3 +1,5 @@
+import { useQuizChoices } from '../hooks/useQuizChoices';
+import './sheets.css';
 import React, { useState } from 'react';
 import { CheckCircle2, HelpCircle, RotateCcw, Volume2, X } from 'lucide-react';
 import type { QuizQuestion } from '../lib/curriculum';
@@ -11,7 +13,7 @@ export const WobbleCompanion: React.FC<{ message: string | null }> = ({ message 
       className="fixed right-3 bottom-[74px] lg:bottom-5 z-30 flex items-end gap-2 pointer-events-none animate-wb-pop"
       aria-live="polite"
     >
-      <div className="bg-white border-2 border-[#241C47] rounded-2xl px-3 py-1.5 text-xs font-bold text-[#241C47] shadow-[0_3px_0_#241C47] max-w-[190px]">
+      <div className="bg-white border border-[#d4d1df] rounded-2xl px-3 py-1.5 text-xs font-bold text-[#241C47] max-w-[190px]">
         {message}
       </div>
       <svg viewBox="0 0 100 100" className="w-11 h-11 shrink-0" aria-hidden="true">
@@ -37,26 +39,31 @@ export const WobbleCompanion: React.FC<{ message: string | null }> = ({ message 
   );
 };
 
-/* ---------- Lightweight Confetti Burst (Low-Spec Safe, 18 nodes max) ---------- */
-export const ConfettiBurst: React.FC<{ burstKey: number }> = ({ burstKey }) => {
-  if (burstKey === 0) return null;
-  const colors = ['#FF4FA3', '#FFD23F', '#2FA8FF', '#22C58B', '#7C5CFF'];
-  return (
-    <div key={burstKey} className="fixed inset-0 pointer-events-none z-50 overflow-hidden" aria-hidden="true">
-      {Array.from({ length: 18 }).map((_, i) => (
-        <span
-          key={i}
-          className="fixed top-0 w-2.5 h-3.5 rounded-sm animate-wb-confetti"
-          style={{
-            left: `${(i * 5.7 + 3) % 96}vw`,
-            backgroundColor: colors[i % colors.length],
-            animationDelay: `${(i % 5) * 70}ms`,
-          }}
-        />
-      ))}
-    </div>
-  );
-};
+
+const colors = ['#FF4FA3', '#FFD23F', '#2FA8FF', '#22C58B', '#7C5CFF'];
+export function ConfettiBurst({burstKey}:{burstKey:number}) {
+  const [finished,setFinished]=useState(0);
+  React.useEffect(()=>{
+    if (!burstKey) return;
+    const timer=window.setTimeout(()=>setFinished(burstKey),1650);
+    return ()=>window.clearTimeout(timer);
+  },[burstKey]);
+  if (!burstKey || finished===burstKey) return null;
+  return <div key={burstKey} className="wb-burst" aria-hidden="true">
+    {Array.from({length:36},(_,i)=>{
+      const side=i%2===0?1:-1;
+      return <span key={i} style={{
+        left:side===1?'0%':'100%',
+        backgroundColor:colors[i%colors.length],
+        borderRadius:i%4===0?'50%':'2px',
+        '--travel':side*(5+(i*11)%41)+'vw',
+        '--rise':-(10+(i*17)%37)+'svh',
+        '--turn':side*(260+i*13)+'deg',
+        animationDelay:(i*43)%190+'ms'
+      } as React.CSSProperties}/>;
+    })}
+  </div>;
+}
 
 /* ---------- Session 4-Stage 7E Segmented Stepper (Hook → Lab → Apply → Check) ---------- */
 export const SessionStepper: React.FC<{
@@ -68,7 +75,7 @@ export const SessionStepper: React.FC<{
 }> = ({ labels, currentStep, maxReachedStep, teacherUnlocked, onSelectStep }) => {
   return (
     <div
-      className="grid grid-cols-4 gap-1 bg-[#EDE9FE] p-1 rounded-2xl border-2 border-[#241C47]"
+      className="grid grid-cols-4 gap-1 bg-[#EDE9FE] p-1 rounded-2xl border border-[#d4d1df]"
       role="tablist"
       aria-label="Lesson stages"
     >
@@ -85,9 +92,9 @@ export const SessionStepper: React.FC<{
             aria-selected={active}
             disabled={!reachable}
             onClick={() => onSelectStep(stepNum)}
-            className={`min-h-[40px] px-1.5 sm:px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold whitespace-nowrap truncate transition-colors flex items-center justify-center gap-1 ${
+            className={`min-h-[44px] px-0.5 sm:px-2 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold leading-tight transition-colors flex items-center justify-center gap-1 ${
               active
-                ? 'bg-[#FFD23F] text-[#241C47] border-2 border-[#241C47] shadow-[0_2px_0_#241C47]'
+                ? 'bg-[#FFD23F] text-[#241C47] border border-[#d4d1df]'
                 : completed
                 ? 'bg-white/85 text-[#0F8F55] border border-[#22C58B] hover:bg-white'
                 : reachable
@@ -96,7 +103,7 @@ export const SessionStepper: React.FC<{
             }`}
           >
             {completed && !active && <CheckCircle2 className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />}
-            <span className="truncate">{label}</span>
+            <span className="text-balance">{label}</span>
           </button>
         );
       })}
@@ -110,7 +117,8 @@ export const QuizPanel: React.FC<{
   sessionNumber: number;
   onCheer: (msg: string) => void;
   onComplete: () => void;
-}> = ({ questions, sessionNumber, onCheer, onComplete }) => {
+}> = ({ questions: source, sessionNumber, onCheer, onComplete }) => {
+  const { questions, reshuffle } = useQuizChoices(source, sessionNumber);
   const [solved, setSolved] = useState<Record<number, boolean>>({});
   const [wrongOpt, setWrongOpt] = useState<Record<number, number | null>>({});
   const [feedback, setFeedback] = useState<Record<number, { ok: boolean; text: string }>>({});
@@ -165,7 +173,7 @@ export const QuizPanel: React.FC<{
           return (
             <div
               key={qi}
-              className="bg-white border-2 border-[#241C47] rounded-2xl p-4 space-y-2.5"
+              className="bg-white border border-[#d4d1df] rounded-2xl p-4 space-y-2.5"
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="font-bold text-[15px] text-[#241C47] leading-snug">
@@ -175,7 +183,7 @@ export const QuizPanel: React.FC<{
                   type="button"
                   onClick={() => speakText(q.prompt, true)}
                   aria-label={`Read question ${qi + 1} aloud`}
-                  className="min-w-[40px] min-h-[40px] rounded-xl border-2 border-[#241C47] flex items-center justify-center bg-[#FAF9FF] hover:bg-[#FFD23F] shrink-0"
+                  className="min-w-[40px] min-h-[40px] rounded-xl border border-[#d4d1df] flex items-center justify-center bg-[#FAF9FF] hover:bg-[#FFD23F] shrink-0"
                 >
                   <Volume2 className="w-4 h-4" />
                 </button>
@@ -239,6 +247,7 @@ export const QuizPanel: React.FC<{
           <button
             type="button"
             onClick={() => {
+              reshuffle();
               setSolved({});
               setWrongOpt({});
               setFeedback({});
@@ -263,37 +272,40 @@ export const BottomSheet: React.FC<{
   onClose: () => void;
   children: React.ReactNode;
 }> = ({ open, title, subtitle, onClose, children }) => {
+  const ref = React.useRef<HTMLDialogElement>(null);
+  React.useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [open]);
+
   if (!open) return null;
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-[#241C47]/55"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={ref}
       aria-label={title}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+      className="tool-sheet"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="w-full lg:max-w-2xl max-h-[88vh] bg-white border-t-[3px] lg:border-[3px] border-[#241C47] rounded-t-3xl lg:rounded-3xl flex flex-col overflow-hidden animate-wb-pop">
-        <div className="pt-2.5 pb-2 px-4 sm:px-6 border-b-2 border-[#EDE9FE] shrink-0">
-          <div className="w-10 h-1.5 bg-[#D4CDF0] rounded-full mx-auto mb-2.5 lg:hidden" />
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-lg font-extrabold text-[#241C47] truncate">{title}</h2>
-              {subtitle && <p className="text-xs text-[#58507A] truncate">{subtitle}</p>}
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={`Close ${title}`}
-              className="min-w-[44px] min-h-[44px] rounded-xl border-2 border-[#241C47] bg-[#FAF9FF] hover:bg-[#FFD23F] flex items-center justify-center shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      <div className="sheet-panel">
+        <div className="sheet-heading">
+          <div>
+            <h2>{title}</h2>
+            {subtitle && <p>{subtitle}</p>}
           </div>
+          <button type="button" onClick={onClose} aria-label={'Close ' + title}>
+            <X size={18} />
+          </button>
         </div>
-        <div className="overflow-y-auto p-4 sm:p-6 pb-safe flex-1">{children}</div>
+        <div className="sheet-body">{children}</div>
       </div>
-    </div>
+    </dialog>
   );
 };

@@ -6,6 +6,7 @@ import {
   transcribeTemplate,
   transcribeCoding,
   splitCodons,
+  dnaTriplets,
   translateMrna,
   analyzePointMutation,
   compareTemplateMutation,
@@ -24,7 +25,12 @@ test('DNA base pairing and hydrogen bond counts match PDF curriculum', () => {
   assert.equal(DNA_BASE_INFO.T.ringType, 'pyrimidine');
 });
 
-test('Session 3 & 7 transcription and translation match exact PDF example TAC-GGA-CTT', () => {
+test('Session 3 retains thymine and the reading frame in both template rows', () => {
+  assert.deepEqual(dnaTriplets('TACGGACTT'), ['TAC', 'GGA', 'CTT']);
+  assert.deepEqual(dnaTriplets('TACAGACTT'), ['TAC', 'AGA', 'CTT']);
+});
+
+test('Session 3 & 7 transcription and translation match the TAC-GGA-CTT example', () => {
   const mrna = transcribeTemplate('TACGGACTT');
   assert.equal(mrna, 'AUGCCUGAA');
   assert.deepEqual(splitCodons(mrna), ['AUG', 'CCU', 'GAA']);
@@ -73,7 +79,7 @@ test('Session 7 & 8 detects silent wobble mutations, sickle-cell missense (GAG->
 test('Session 6 chromosomal mutations produce expected segment rearrangements', () => {
   const normal = ['A', 'B', 'C', 'D', 'E', 'F'];
   assert.deepEqual(applyChromosomalMutation(normal, 'deletion'), ['A', 'B', 'D', 'E', 'F']);
-  assert.deepEqual(applyChromosomalMutation(normal, 'duplication'), ['A', 'B', 'B', 'C', 'C', 'D', 'E', 'F']);
+  assert.deepEqual(applyChromosomalMutation(normal, 'duplication'), ['A', 'B', 'C', 'B', 'C', 'D', 'E', 'F']);
   assert.deepEqual(applyChromosomalMutation(normal, 'inversion'), ['A', 'D', 'C', 'B', 'E', 'F']);
   assert.deepEqual(applyChromosomalMutation(normal, 'translocation'), ['A', 'B', 'C', 'X', 'Y', 'F']);
 });

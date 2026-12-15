@@ -37,10 +37,8 @@ const _posB = new THREE.Vector3();
 const _mid = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
-const _quatB = new THREE.Quaternion();
 const _scale = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
-const _xAxis = new THREE.Vector3(1, 0, 0);
 const _col = new THREE.Color();
 const _raycaster = new THREE.Raycaster();
 const _pointer = new THREE.Vector2();
@@ -192,12 +190,12 @@ function createBadgeTexture(
   ctx.arc(64, 64, 54, 0, Math.PI * 2);
   ctx.fillStyle = bgColor;
   ctx.fill();
-  ctx.lineWidth = 10;
+  ctx.lineWidth = 7;
   ctx.strokeStyle = borderColor;
   ctx.stroke();
 
   ctx.fillStyle = textColor;
-  ctx.font = '900 60px system-ui, -apple-system, sans-serif';
+  ctx.font = '800 74px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, 64, 68);
@@ -249,13 +247,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
 
   useEffect(() => {
     applyPresetRef.current?.(viewPreset);
-  }, [viewPreset]);
-
-  useEffect(() => {
-    if (resetSignal > 0) {
-      applyPresetRef.current?.('helix');
-    }
-  }, [resetSignal]);
+  }, [viewPreset,resetSignal]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -263,14 +255,14 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
 
     const isSoftwareGl = detectSoftwareWebGL();
     const width = Math.max(240, container.clientWidth);
-    const height = Math.max(260, container.clientHeight);
+    const height = Math.max(1, container.clientHeight);
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
         powerPreference: 'high-performance',
-        alpha: false,
+        alpha: true,
       });
     } catch {
       propsRef.current.onContextLost();
@@ -279,9 +271,15 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
-    renderer.setSize(width, height, false);
+    renderer.toneMappingExposure = 0.86;
+    // Supersample small labels on 1x displays and limit fullscreen GPU load.
+    const pixelBudget = isSoftwareGl ? 800_000 : maxDpr <= 2 ? 1_600_000 : 3_000_000;
+    const resizeBuffer = (w: number, h: number) => {
+      const target = Math.min(maxDpr, Math.max(2, window.devicePixelRatio || 1));
+      const ratio = Math.min(target, Math.max(1, Math.sqrt(pixelBudget / (w * h))));
+      renderer.setDrawingBufferSize(w, h, ratio);
+    };
+    resizeBuffer(width, height);
     renderer.shadowMap.enabled = false; // Zero shadow map overhead on budget phones
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -293,14 +291,15 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#EDF4FF');
     scene.fog = new THREE.Fog('#EDF4FF', 16, 32);
 
     // Procedural studio environment map for crisp clearcoat highlights (zero network assets)
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const room = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(room, 0.04);
+    room.dispose();
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 0.52;
     pmrem.dispose();
 
     // Balanced studio lighting: warm key + cool sky fill + subtle violet rim
@@ -316,7 +315,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     scene.add(rimLight);
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 65);
-    const defaultCamPos = new THREE.Vector3(0, 0.0, 13.8);
+    const defaultCamPos = new THREE.Vector3(0, 0.0, 14.8);
     camera.position.copy(defaultCamPos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -338,14 +337,14 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     // Shared high-detail molecular geometries
     const sugarGeo = createDeoxyriboseGeometry();
     const sugarOxyGeo = new THREE.SphereGeometry(0.085, 10, 8);
-    const phosCoreGeo = new THREE.SphereGeometry(0.165, 12, 10);
-    const phosOxyGeo = new THREE.SphereGeometry(0.095, 10, 8);
+    const phosCoreGeo = new THREE.SphereGeometry(0.19, 16, 12);
+    const phosOxyGeo = new THREE.SphereGeometry(0.07, 10, 8);
     const bondStickGeo = new THREE.CylinderGeometry(0.042, 0.042, 1, 8);
     const purineGeo = createPurineGeometry();
     const pyrimidineGeo = createPyrimidineGeometry();
     const hBondCapsuleGeo = new THREE.CapsuleGeometry(0.042, 0.24, 4, 8);
     hBondCapsuleGeo.rotateZ(Math.PI / 2); // Align along X rung axis
-    const badgeGeo = new THREE.PlaneGeometry(0.32, 0.32);
+    const badgeGeo = new THREE.PlaneGeometry(0.56, 0.56);
 
     // Distinct tactile PBR materials (clearcoat glossy phosphates, satin rings, glowing H-bonds)
     const sugarMat = new THREE.MeshPhysicalMaterial({
@@ -440,23 +439,26 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     const sugarOxyInst = new THREE.InstancedMesh(sugarOxyGeo, sugarOxyMat, N * 2);
     const phosCoreInst = new THREE.InstancedMesh(phosCoreGeo, phosCoreMat, N * 2);
     const phosOxyInst = new THREE.InstancedMesh(phosOxyGeo, phosOxyMat, N * 2 * 4);
+    // Only draw clusters between adjacent sugars.
+    phosCoreInst.count = (N - 1) * 2;
+    phosOxyInst.count = (N - 1) * 8;
     const glycosidicInst = new THREE.InstancedMesh(bondStickGeo, bondStickMat, N * 2);
     const purineInst = new THREE.InstancedMesh(purineGeo, purineMat, purineMeta.length);
     const pyrimidineInst = new THREE.InstancedMesh(pyrimidineGeo, pyrimidineMat, pyrimidineMeta.length);
     const hBondInst = new THREE.InstancedMesh(hBondCapsuleGeo, hBondMat, hBondMap.length);
 
-    // 3D Base letter badges (A, T, C, G) — 4 tiny instanced meshes (front + back faces)
+    // One instanced label mesh for each base.
     const badgeTextures: Record<DnaBase, THREE.CanvasTexture> = {
-      A: createBadgeTexture('A', '#FEF08A', '#241C47', '#241C47', maxAniso),
-      T: createBadgeTexture('T', '#BAE6FD', '#0C4A6E', '#241C47', maxAniso),
+      A: createBadgeTexture('A', '#BAE6FD', '#0C4A6E', '#241C47', maxAniso),
+      T: createBadgeTexture('T', '#FEF08A', '#241C47', '#241C47', maxAniso),
       C: createBadgeTexture('C', '#FBCFE8', '#831843', '#241C47', maxAniso),
       G: createBadgeTexture('G', '#BBF7D0', '#14532D', '#241C47', maxAniso),
     };
     const badgeMats: Record<DnaBase, THREE.MeshBasicMaterial> = {
-      A: new THREE.MeshBasicMaterial({ map: badgeTextures.A, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide }),
-      T: new THREE.MeshBasicMaterial({ map: badgeTextures.T, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide }),
-      C: new THREE.MeshBasicMaterial({ map: badgeTextures.C, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide }),
-      G: new THREE.MeshBasicMaterial({ map: badgeTextures.G, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide }),
+      A: new THREE.MeshBasicMaterial({ map: badgeTextures.A, alphaTest: 0.5, toneMapped: false }),
+      T: new THREE.MeshBasicMaterial({ map: badgeTextures.T, alphaTest: 0.5, toneMapped: false }),
+      C: new THREE.MeshBasicMaterial({ map: badgeTextures.C, alphaTest: 0.5, toneMapped: false }),
+      G: new THREE.MeshBasicMaterial({ map: badgeTextures.G, alphaTest: 0.5, toneMapped: false }),
     };
 
     const badgeCounts: Record<DnaBase, number> = { A: 0, T: 0, C: 0, G: 0 };
@@ -528,26 +530,51 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     nucHalo.visible = false;
     helixGroup.add(nucHalo);
 
-    // Subtle soft studio floor glow ring (grounding cue)
-    const groundGeo = new THREE.RingGeometry(0.01, 2.55, 36);
-    const groundMat = new THREE.MeshBasicMaterial({
-      color: '#C7D2FE',
-      transparent: true,
-      opacity: 0.32,
-      depthWrite: false,
-    });
-    const groundDisc = new THREE.Mesh(groundGeo, groundMat);
-    groundDisc.rotation.x = -Math.PI / 2;
-    groundDisc.position.y = -totalH / 2 - 0.85;
-    scene.add(groundDisc);
-
     const interactables: THREE.Object3D[] = [
       sugarInst,
+      sugarOxyInst,
       phosCoreInst,
+      phosOxyInst,
+      ...Object.values(badgeInsts),
       purineInst,
       pyrimidineInst,
       hBondInst,
     ];
+
+    // Store local anchors separately so orbiting only updates the label transforms.
+    const labels = HELIX_SEQUENCE.flatMap((first, pairIndex) =>
+      [first, DNA_BASE_INFO[first].pair].map((base) => ({
+        base, pairIndex, anchor: new THREE.Vector3(), highlighted: false,
+      })),
+    );
+    const labelMeshes = Object.values(badgeInsts);
+    for (const mesh of labelMeshes) mesh.userData = { partKind: 'base', labels: [] };
+    const facing = new THREE.Quaternion();
+    const forward = new THREE.Vector3();
+
+    function faceLabels() {
+      facing.copy(helixGroup.quaternion).invert().multiply(camera.quaternion);
+      forward.set(0, 0, 1).applyQuaternion(facing);
+      for (const mesh of labelMeshes) mesh.count = 0;
+      for (const label of labels) {
+        const { anchor, base, highlighted } = label;
+        // Skip end-on pairs before their two letters overlap.
+        if (Math.abs(anchor.x * forward.x + anchor.z * forward.z) >
+            0.84 * Math.hypot(anchor.x, anchor.z)) continue;
+        const selection=propsRef.current.selectedPart;
+        if(selection?.base && selection.base!==base && selection.pairIndex!==label.pairIndex) continue;
+        const mesh = badgeInsts[base];
+        const slot = mesh.count++;
+        mesh.userData.labels[slot] = label;
+        _pos.copy(anchor).addScaledVector(forward, 0.48);
+        _scale.setScalar(highlighted ? 1.13 : 1);
+        mesh.setMatrixAt(slot, _mat.compose(_pos, facing, _scale));
+      }
+      for (const mesh of labelMeshes) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.boundingSphere = null;
+      }
+    }
 
     let currentUntwist = propsRef.current.untwist;
     let lastRibbonUntwist = -1;
@@ -560,8 +587,8 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       const curveB = new THREE.CatmullRomCurve3(ptsB);
       const segs = isSoftwareGl ? 36 : 56;
       const radialSegs = isSoftwareGl ? 6 : 10;
-      const geoA = new THREE.TubeGeometry(curveA, segs, 0.088, radialSegs, false);
-      const geoB = new THREE.TubeGeometry(curveB, segs, 0.088, radialSegs, false);
+      const geoA = new THREE.TubeGeometry(curveA, segs, 0.112, radialSegs, false);
+      const geoB = new THREE.TubeGeometry(curveB, segs, 0.112, radialSegs, false);
 
       if (ribbonMeshA) {
         ribbonMeshA.geometry.dispose();
@@ -586,12 +613,23 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       const twistPerStep = THREE.MathUtils.lerp(0.56, 0.0, untwistVal);
       const sel = propsRef.current.selectedPart;
 
+      const dim = (material: THREE.Material, kind?: DnaPartKind) => {
+        const muted = !!sel && sel.kind !== kind && sel.kind !== 'nucleotide';
+        if(material.transparent !== muted) material.needsUpdate = true;
+        material.transparent = muted;
+        material.opacity = muted ? 0.35 : 1;
+        material.depthWrite = !muted;
+      };
+      dim(ribbonMatA);dim(ribbonMatB);
+      dim(sugarMat,'sugar');dim(sugarOxyMat,'sugar');
+      dim(phosCoreMat,'phosphate');dim(phosOxyMat,'phosphate');
+      dim(purineMat,'base');dim(pyrimidineMat,'base');dim(hBondMat,'hbond');
+      for(const mesh of labelMeshes) dim(mesh.material as THREE.Material,'base');
       const ptsA: THREE.Vector3[] = [];
       const ptsB: THREE.Vector3[] = [];
       let purIdx = 0;
       let pyrIdx = 0;
       let oxyIdx = 0;
-      const badgeCursor: Record<DnaBase, number> = { A: 0, T: 0, C: 0, G: 0 };
 
       for (let i = 0; i < N; i++) {
         const y = totalH / 2 - i * stepY;
@@ -642,7 +680,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
 
         // Phosphate PO4 cluster offset slightly outward along the helical groove
         const pAngle = angle + twistPerStep * 0.48;
-        const pRad = radius + 0.16;
+        const pRad = radius + 0.04;
         const px1 = Math.cos(pAngle) * pRad;
         const pz1 = Math.sin(pAngle) * pRad;
         const py1 = y - stepY * 0.48;
@@ -714,7 +752,6 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         const b1 = HELIX_SEQUENCE[i];
         const info1 = DNA_BASE_INFO[b1];
         const b2 = info1.pair;
-        const info2 = DNA_BASE_INFO[b2];
 
         const placeBase = (
           base: DnaBase,
@@ -756,6 +793,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
           _mat.compose(_pos, _quat, _scale);
           _col.set(info.color);
           if (highlight) _col.offsetHSL(0, 0.06, 0.08);
+          else if(sel?.base || sel?.kind==='nucleotide') _col.lerp(new THREE.Color('#d5dbea'),0.8);
 
           if (isPurine) {
             purineInst.setMatrixAt(purIdx, _mat);
@@ -767,17 +805,9 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
             pyrIdx++;
           }
 
-          // Place crisp A/T/C/G molecular badge facing outward on the base rung
-          const badgeIdx = badgeCursor[base]++;
-          const bOffY = 0.115;
-          _pos.set(bx, y + bOffY, bz);
-          _quat.setFromAxisAngle(_up, -angle + (strandSign === 1 ? 0 : 0));
-          _quatB.setFromAxisAngle(_xAxis, -Math.PI * 0.22);
-          _quat.multiply(_quatB);
-          _scale.setScalar(highlight ? 1.24 : 1.0);
-          _mat.compose(_pos, _quat, _scale);
-          badgeInsts[base].setMatrixAt(badgeIdx, _mat);
-
+          const label = labels[i * 2 + (strandSign === 1 ? 0 : 1)];
+          label.anchor.copy(_pos);
+          label.highlighted = highlight;
           return { bx, bz };
         };
 
@@ -821,15 +851,15 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         const spread =
           hb.count === 2
             ? (hb.slot === 0 ? -0.105 : 0.105)
-            : (hb.slot - 1) * 0.105;
+            : (hb.slot - 1) * 0.14;
 
         _pos.set(
-          cosA * shift + tangentX * spread,
-          y,
-          sinA * shift + tangentZ * spread,
+          cosA * shift + tangentX * spread * (1 - untwistVal),
+          y + spread * untwistVal,
+          sinA * shift + tangentZ * spread * (1 - untwistVal),
         );
         _quat.setFromAxisAngle(_up, -angle);
-        const hbScale = sel?.kind === 'hbond' ? 1.42 : 1.0;
+        const hbScale = sel?.kind === 'hbond' ? 1.12 : 1.0;
         _scale.set(1.05, hbScale, hbScale);
         _mat.compose(_pos, _quat, _scale);
         hBondInst.setMatrixAt(idx, _mat);
@@ -846,16 +876,14 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         purineInst,
         pyrimidineInst,
         hBondInst,
-        badgeInsts.A,
-        badgeInsts.T,
-        badgeInsts.C,
-        badgeInsts.G,
       ].forEach((m) => {
+        m.boundingSphere = null;
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       });
     }
 
+    let lastSelection = propsRef.current.selectedPart;
     updateMoleculeTransforms(currentUntwist);
 
     if (!isSoftwareGl) {
@@ -892,7 +920,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
 
     function needsContinuousFrame(): boolean {
       const { paused: isPaused, spinSpeed: spd, untwist: targetUntwist } = propsRef.current;
-      const morphing = Math.abs(currentUntwist - targetUntwist) > 0.002;
+      const morphing = currentUntwist !== targetUntwist;
       const spinning = !isPaused && spd > 0.01;
       return morphing || spinning || camTransitioning;
     }
@@ -906,11 +934,11 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
 
       const { paused: isPaused, spinSpeed: spd, untwist: targetUntwist } = propsRef.current;
 
-      if (Math.abs(currentUntwist - targetUntwist) > 0.001) {
+      if (currentUntwist !== targetUntwist || lastSelection !== propsRef.current.selectedPart) {
         currentUntwist = THREE.MathUtils.damp(currentUntwist, targetUntwist, 8, dt);
+        if (Math.abs(currentUntwist - targetUntwist) < 0.002) currentUntwist = targetUntwist;
+        lastSelection = propsRef.current.selectedPart;
         updateMoleculeTransforms(currentUntwist);
-      } else {
-        updateMoleculeTransforms(targetUntwist);
       }
 
       if (!isPaused && spd > 0.01) {
@@ -933,6 +961,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       }
 
       controls.update();
+      faceLabels();
       renderer.render(scene, camera);
 
       const done = () => {
@@ -957,21 +986,30 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         return;
       }
       renderBusy = true;
-      lastTime = performance.now();
       frameId = window.requestAnimationFrame(renderStep);
     }
 
     triggerRenderRef.current = requestRender;
     applyPresetRef.current = (preset: DnaViewPreset) => {
+      if (preset === 'nucleotide') {
+        currentRotY = 0;
+        helixGroup.rotation.y = 0;
+      }
       if (preset === 'helix') {
-        _camGoalPos.set(0, 0, 13.8);
-        _camGoalTarget.set(0, 0, 0);
+        // Face the tapped rung and keep it in frame as the camera moves in.
+        const part=propsRef.current.selectedPart;
+        const rung=part?.pairIndex ?? Math.floor(N/2);
+        const targetY=part?.pairIndex != null ? (totalH/2-rung*stepY)*0.74 : 0;
+        currentRotY=(rung-N/2)*0.56*(1-propsRef.current.untwist);
+        helixGroup.rotation.y=currentRotY;
+        _camGoalPos.set(0,targetY,part?.pairIndex != null ? 10.6 : 14.8);
+        _camGoalTarget.set(0,targetY,0);
       } else if (preset === 'nucleotide') {
         const nucY = totalH / 2 - highlightNucIdx * stepY;
         _camGoalPos.set(2.4, nucY + 1.15, 5.2);
         _camGoalTarget.set(0.45, nucY - 0.1, 0);
       } else if (preset === 'ladder') {
-        _camGoalPos.set(0, 0, 13.0);
+        _camGoalPos.set(0, 0, 14.1);
         _camGoalTarget.set(0, 0, 0);
         currentRotY = 0;
         helixGroup.rotation.y = 0;
@@ -979,6 +1017,10 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         // Dramatic top-down axial view looking straight down the base-pair spiral core!
         _camGoalPos.set(0.2, 8.6, 4.4);
         _camGoalTarget.set(0, 0.2, 0);
+      }
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        camera.position.copy(_camGoalPos);
+        controls.target.copy(_camGoalTarget);
       }
       camTransitioning = true;
       requestRender();
@@ -992,13 +1034,15 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     // Tap-to-inspect raycasting (with drag threshold so orbiting never misfires)
     let downX = 0;
     let downY = 0;
+    let multiTouch = false;
     const onPointerDown = (e: PointerEvent) => {
+      multiTouch = !e.isPrimary;
       downX = e.clientX;
       downY = e.clientY;
     };
     const onPointerUp = (e: PointerEvent) => {
       const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
-      if (dist > 8) return;
+      if (multiTouch || dist > 8) return;
       const rect = renderer.domElement.getBoundingClientRect();
       _pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       _pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1011,14 +1055,18 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         if (!kind) return;
         if (kind === 'base' && typeof hit.instanceId === 'number') {
           const isPurine = hit.object.userData.ring === 'purine';
-          const meta = isPurine ? purineMeta[hit.instanceId] : pyrimidineMeta[hit.instanceId];
+          const meta = hit.object.userData.labels?.[hit.instanceId] ??
+            (isPurine ? purineMeta[hit.instanceId] : pyrimidineMeta[hit.instanceId]);
           propsRef.current.onSelectPart({
             kind: 'base',
             base: meta?.base,
             pairIndex: meta?.pairIndex,
           });
         } else {
-          propsRef.current.onSelectPart({ kind });
+          const id = hit.instanceId ?? 0;
+          const pairIndex = kind === 'hbond' ? hBondMap[id]?.pairIdx :
+             Math.floor(id / (hit.object === phosOxyInst ? 8 : 2));
+          propsRef.current.onSelectPart({kind, pairIndex});
         }
         requestRender();
       }
@@ -1036,14 +1084,15 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     const resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry || disposed) return;
-      const w = Math.max(240, Math.floor(entry.contentRect.width));
-      const h = Math.max(260, Math.floor(entry.contentRect.height));
+      const w = Math.max(240, Math.round(entry.contentRect.width));
+      const h = Math.max(1, Math.round(entry.contentRect.height));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h, false);
+      resizeBuffer(w, h);
       requestRender();
     });
     resizeObserver.observe(container);
+    applyPresetRef.current(propsRef.current.viewPreset);
 
     requestRender();
 
@@ -1056,6 +1105,9 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLostEvent);
       controls.dispose();
+      helixGroup.children.forEach((child) => {
+        if (child instanceof THREE.InstancedMesh) child.dispose();
+      });
 
       if (ribbonMeshA) ribbonMeshA.geometry.dispose();
       if (ribbonMeshB) ribbonMeshB.geometry.dispose();
@@ -1071,7 +1123,6 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         hBondCapsuleGeo,
         badgeGeo,
         nucHaloGeo,
-        groundGeo,
       ].forEach((g) => g.dispose());
 
       [
@@ -1090,7 +1141,6 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         badgeMats.C,
         badgeMats.G,
         nucHaloMat,
-        groundMat,
         sprite5A.material,
         sprite3A.material,
         sprite3B.material,

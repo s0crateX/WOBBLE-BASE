@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import { createHash } from 'node:crypto';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -54,7 +55,15 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['**/assets/aistudio/**'],
+          globIgnores: ['**/assets/aistudio/**', '**/offline-files.json', '**/share-dna.png'],
+          manifestTransforms: [
+            entries => {
+              const files = JSON.stringify(entries.map(entry => entry.url));
+              const revision = createHash('sha256').update(files).digest('hex');
+              fs.writeFileSync(path.resolve('dist/offline-files.json'), files);
+              return { manifest: [...entries, { url: 'offline-files.json', revision, size: files.length }], warnings: [] };
+            },
+          ],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,

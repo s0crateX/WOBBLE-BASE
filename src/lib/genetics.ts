@@ -150,6 +150,10 @@ export function transcribeCoding(codingDna: string): string {
   return sanitizeDna(codingDna).replace(/T/g, 'U');
 }
 
+export function dnaTriplets(dna: string): string[] {
+  return sanitizeDna(dna).match(/.{1,3}/g) ?? [];
+}
+
 export function splitCodons(mrna: string): string[] {
   const clean = mrna.toUpperCase().replace(/[^AUCG]/g, '');
   const codons: string[] = [];
@@ -442,7 +446,7 @@ export function applyChromosomalMutation(
       copy.splice(2, 1);
       return copy;
     case 'duplication':
-      copy.splice(2, 0, copy[1], copy[2]);
+      copy.splice(3, 0, copy[1], copy[2]);
       return copy;
     case 'inversion': {
       const sub = copy.slice(1, 4).reverse();

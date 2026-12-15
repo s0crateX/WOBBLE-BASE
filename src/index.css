@@ -1,9 +1,22 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Geist Sans";
+  src: url('/fonts/geist-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme {
-  --font-display: "Bricolage Grotesque", "Trebuchet MS", ui-rounded, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-control);
+  --radius-2xl: var(--radius-panel);
+  --radius-3xl: var(--radius-panel);
+  --font-display: var(--font-sans);
+  --font-sans: "Geist Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-ink: #241c47;
   --color-ink-muted: #58507a;
@@ -57,33 +70,35 @@
 }
 
 .wb-card {
+  border-radius: var(--radius-panel);
   background: #ffffff;
-  border: 2.5px solid #241c47;
-  box-shadow: 0 4px 0 #241c47;
+  border: 1px solid #d6d2ea;
+  box-shadow: 0 1px 2px #241c4706;
 }
 
 .wb-card-soft {
+  border-radius: var(--radius-control);
   background: #ffffff;
-  border: 2px solid #241c47;
-  box-shadow: 0 3px 0 #ded6f7;
+  border: 1px solid #d6d2ea;
 }
 
 .wb-btn {
-  border: 2.5px solid #241c47;
-  box-shadow: 0 4px 0 #241c47;
+  border-radius: var(--radius-control);
+  border: 1px solid #241c4726;
+  box-shadow: 0 1px 2px #241c470a;
   transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .wb-btn:not(:disabled):active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #241c47;
+  transform: translateY(1px);
+  box-shadow: none;
 }
 
 .wb-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  box-shadow: 0 2px 0 #8d84b0;
+  box-shadow: none;
 }
 
 @keyframes wb-pop {
@@ -110,15 +125,47 @@
   }
 }
 
-@keyframes wb-confetti {
-  0% {
-    transform: translateY(-10px) rotate(0deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(100vh) rotate(540deg);
-    opacity: 0;
-  }
+.wb-burst {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wb-burst span {
+  position: absolute;
+  top: 52%;
+  width: 8px;
+  height: 12px;
+  animation: wb-burst 1250ms linear both;
+}
+@keyframes wb-burst {
+  0% { opacity: 0; transform: translate(-50%,0) rotate(0); animation-timing-function: ease-out; }
+  8% { opacity: 1; }
+  40% { transform: translate(calc(var(--travel) * .65),var(--rise)) rotate(calc(var(--turn) * .45)); animation-timing-function: ease-in; }
+  68% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--travel),48svh) rotate(var(--turn)); }
+}
+.lesson-complete { animation: wb-result 320ms cubic-bezier(.2,0,0,1) both; }
+.lesson-medal {
+  display: grid;
+  place-items: center;
+  margin-inline: auto;
+  color: #241c47;
+  background: #ffda58;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 5px #fff0a9, 0 4px 0 #eeb533;
+  animation: wb-result 360ms 100ms cubic-bezier(.2,0,0,1) both;
+}
+@keyframes wb-result {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wb-burst { display: none; }
+  .lesson-complete, .lesson-medal { animation: none; }
 }
 
 .animate-wb-pop {
@@ -129,9 +176,7 @@
   animation: wb-shake 280ms ease-in-out;
 }
 
-.animate-wb-confetti {
-  animation: wb-confetti 1.4s ease-in forwards;
-}
+
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -151,4 +196,100 @@
   body {
     background: #ffffff !important;
   }
+}
+
+@layer base {
+  [role="dialog"], .overflow-y-auto {
+    overscroll-behavior: contain;
+  }
+  @media (max-width: 639px) {
+    input:not([type="range"]), textarea { font-size: 16px; }
+    button { min-height: 44px; }
+  }
+}
+
+button, input, select, textarea, dialog {
+  font-family: var(--font-sans);
+}
+
+.anatomy.organization textarea, .tool-sheet .lab-log textarea {
+  field-sizing: content;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  min-height: 5rem;
+  max-height: max(12rem, 50dvh);
+  overflow-y: auto;
+  line-height: 1.5;
+  scroll-margin-block: 20px;
+}
+.anatomy.organization textarea[rows="3"] { min-height: 6.5rem; }
+.anatomy.organization textarea[rows="5"] { min-height: 9rem; }
+.anatomy.organization label textarea { margin-top: 10px; }
+
+:is(button, input, textarea).rounded-2xl { border-radius: var(--radius-control); }
+
+@media (max-width: 1023px) {
+  main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+}
+
+@media (width < 64rem) {
+  [data-in-session="true"] > header,
+  [data-in-session="true"] > nav {
+    display: none;
+  }
+  [data-in-session="true"] > main {
+    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .anatomy .lesson-back {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    min-height: 34px;
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: #52359a;
+    border-radius: var(--radius-control);
+  }
+  .anatomy .voice-switch { flex-shrink: 0; }
+  .anatomy .lesson-back + h1 { font-size: clamp(16px, 4.5vw, 21px); line-height: 1.14; }
+  .anatomy :is(.round, .s6-compact, .rep-lab, .explorer) {
+    scroll-margin-top: calc(6px + env(safe-area-inset-top));
+  }
+}
+
+@media (width < 40rem) {
+  :is(input, textarea)[placeholder]::placeholder {
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  [data-in-session="false"] main { padding-top: 10px; }
+
+  .anatomy p:not(.s6-score, .turn, button *, .text-center) {
+    text-align: justify;
+    text-align-last: start;
+    text-wrap: wrap;
+    hyphens: auto;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  #root header { position: static; }
+  #root {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  #root .helix-stage { height: max(240px, calc(100svh - 86px - env(safe-area-inset-bottom))); }
+}
+
+.helix-stage {
+  height: clamp(320px, min(48svh, 112vw), 520px);
+  background: radial-gradient(ellipse at center, #fff, #edf3ff 82%);
+}
+
+@media (min-width: 1024px) {
+  .helix-stage { height: clamp(440px, 54vh, 600px); }
 }

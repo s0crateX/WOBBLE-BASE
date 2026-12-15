@@ -1,3 +1,17 @@
+import { SESSIONS } from './curriculum';
+
+export interface Checkpoint {
+  step: 0 | 1 | 2 | 3 | 4;
+  unlocked: number;
+  question: number;
+  missed: number[];
+  open: boolean;
+}
+
+export const firstActivity: Checkpoint = {
+  step: 0, unlocked: 0, question: 0, missed: [], open: true,
+};
+
 export type GraphicsPreference = 'auto' | '3d' | 'lite2d';
 
 export type GeneCaseId = 'HBB' | 'CFTR' | 'TP53' | 'MC1R';
@@ -18,6 +32,7 @@ export interface LabNotebookEntry {
 
 export interface WobbleStoreState {
   nickname: string;
+  checkpoint?: Checkpoint;
   highestCompleted: number; // 0..8
   geneBadges: Record<GeneCaseId, boolean>;
   labNotebook: LabNotebookEntry[];
@@ -29,6 +44,7 @@ export interface WobbleStoreState {
 
 const NICK_KEY = 'wobbleBase:nick';
 const PREF_KEY = 'wobbleBase:prefs';
+const DEMO_KEY = 'wobbleBase:teacherDemo';
 
 function dataKey(nick: string): string {
   return `wobbleBase:profile:${nick.trim().toLowerCase()}`;
@@ -38,7 +54,7 @@ export function getDefaultGeneBadges(): Record<GeneCaseId, boolean> {
   return { HBB: false, CFTR: false, TP53: false, MC1R: false };
 }
 
-export function loadInitialState(): WobbleStoreState {
+export function loadInitialState(teacherDemo = false, fallbackName = ''): WobbleStoreState {
   let nickname = '';
   let prefs = {
     graphicsPref: 'auto' as GraphicsPreference,
@@ -48,74 +64,102 @@ export function loadInitialState(): WobbleStoreState {
   };
 
   try {
-    nickname = localStorage.getItem(NICK_KEY) || '';
-    const rawPrefs = localStorage.getItem(PREF_KEY);
+    if (!teacherDemo) nickname = localStorage.getItem(NICK_KEY) || '';
+    const rawPrefs = localStorage.getItem(teacherDemo ? DEMO_KEY + ':prefs' : PREF_KEY);
     if (rawPrefs) {
       const parsed = JSON.parse(rawPrefs);
-      prefs = { ...prefs, ...parsed };
+      // Older versions saved the classroom unlock in device preferences.
+      if (['auto', '3d', 'lite2d'].includes(parsed.graphicsPref)) prefs.graphicsPref = parsed.graphicsPref;
+      if (typeof parsed.narrationOn === 'boolean') prefs.narrationOn = parsed.narrationOn;
+      if (typeof parsed.sfxOn === 'boolean') prefs.sfxOn = parsed.sfxOn;
     }
   } catch {
     // Ignore storage read errors in restricted WebViews
   }
 
-  return loadProfileData(nickname, prefs);
+  if (teacherDemo) {
+    return loadProfileData('Teacher demo', { ...prefs, teacherUnlockedAll: true }, DEMO_KEY);
+  }
+  return loadProfileData(nickname || fallbackName, prefs);
 }
 
 export function loadProfileData(
   nickname: string,
   prefs: Pick<WobbleStoreState, 'graphicsPref' | 'narrationOn' | 'sfxOn' | 'teacherUnlockedAll'>,
+  profileKey = dataKey(nickname),
 ): WobbleStoreState {
-  let highestCompleted = 0;
-  let geneBadges = getDefaultGeneBadges();
-  let labNotebook: LabNotebookEntry[] = [];
-
-  if (nickname) {
-    try {
-      const raw = localStorage.getItem(dataKey(nickname));
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        highestCompleted = Number(parsed.highestCompleted) || 0;
-        geneBadges = { ...getDefaultGeneBadges(), ...(parsed.geneBadges || {}) };
-        labNotebook = Array.isArray(parsed.labNotebook) ? parsed.labNotebook : [];
-      }
-    } catch {
-      // Ignore corrupt local data
-    }
-  }
-
-  return {
-    nickname,
-    highestCompleted,
-    geneBadges,
-    labNotebook,
-    ...prefs,
+  const initial = {
+    nickname, highestCompleted: 0, geneBadges: getDefaultGeneBadges(), labNotebook: [], ...prefs,
   };
+  if (!nickname) return initial;
+  try {
+    const raw = localStorage.getItem(profileKey);
+    const result = raw === null ? initial : { ...initial, ...parseProgress(JSON.parse(raw)) };
+    snapshots.set(profileKey, raw);
+    return result;
+  } catch {
+    // Do not write an empty profile over unreadable data.
+    snapshots.delete(profileKey);
+    return initial;
+  }
 }
 
-export function persistState(state: WobbleStoreState): void {
+// A stale tab must never write its older progress over a newer save.
+const snapshots = new Map<string, string | null>();
+
+function validEntry(entry: LabNotebookEntry) {
+  return entry && typeof entry.id === 'string' && typeof entry.title === 'string' &&
+    typeof entry.sessionTitle === 'string' && Number.isFinite(entry.timestamp) &&
+    Number.isInteger(entry.sessionId) && entry.sessionId >= 1 && entry.sessionId <= 8 &&
+    [entry.notes, entry.traitOrEffect, entry.originalDna, entry.mutatedDna, entry.mrna]
+      .every(value => value == null || typeof value === 'string') &&
+    (entry.aminoAcids == null || (Array.isArray(entry.aminoAcids) &&
+      entry.aminoAcids.every(value => typeof value === 'string')));
+}
+
+function parseProgress(data: Partial<WobbleStoreState>) {
+  const { highestCompleted = 0, labNotebook = [], checkpoint } = data;
+  const geneBadges = getDefaultGeneBadges();
+  for (const key of Object.keys(geneBadges) as GeneCaseId[]) {
+    geneBadges[key] = data.geneBadges?.[key] === true;
+  }
+  if (!Number.isInteger(highestCompleted) || highestCompleted < 0 || highestCompleted > 8 ||
+      !Array.isArray(labNotebook) || !labNotebook.every(validEntry)) {
+    throw new Error('Invalid learner data');
+  }
+  if (checkpoint !== undefined) {
+    const { step, unlocked, question, missed, open } = checkpoint;
+    const total = SESSIONS[highestCompleted]?.quiz.length ?? 0;
+    if (!Number.isInteger(step) || step < 0 || step > 4 ||
+        !Number.isInteger(unlocked) || unlocked < step || unlocked > 4 ||
+        !Number.isInteger(question) || question < 0 || question >= total ||
+        !Array.isArray(missed) || !missed.every(i => Number.isInteger(i) && i >= 0 && i < total) ||
+        typeof open !== 'boolean') throw new Error('Invalid checkpoint');
+  }
+  return { highestCompleted, labNotebook, geneBadges, checkpoint };
+}
+
+export function persistState(state: WobbleStoreState, teacherDemo = false): boolean {
   try {
     if (state.nickname) {
-      localStorage.setItem(NICK_KEY, state.nickname);
-      localStorage.setItem(
-        dataKey(state.nickname),
-        JSON.stringify({
-          highestCompleted: state.highestCompleted,
-          geneBadges: state.geneBadges,
-          labNotebook: state.labNotebook.slice(0, 60),
-        }),
-      );
+      const key = teacherDemo ? DEMO_KEY : dataKey(state.nickname);
+      if (snapshots.get(key) !== localStorage.getItem(key)) return false;
+      const raw = JSON.stringify({
+        highestCompleted: state.highestCompleted, geneBadges: state.geneBadges,
+        labNotebook: state.labNotebook, checkpoint: state.checkpoint,
+      });
+      localStorage.setItem(key, raw);
+      snapshots.set(key, raw);
+      if (!teacherDemo) localStorage.setItem(NICK_KEY, state.nickname);
+    } else if (!teacherDemo) {
+      localStorage.removeItem(NICK_KEY);
     }
-    localStorage.setItem(
-      PREF_KEY,
-      JSON.stringify({
-        graphicsPref: state.graphicsPref,
-        narrationOn: state.narrationOn,
-        sfxOn: state.sfxOn,
-        teacherUnlockedAll: state.teacherUnlockedAll,
-      }),
-    );
+    localStorage.setItem(teacherDemo ? DEMO_KEY + ':prefs' : PREF_KEY, JSON.stringify({
+      graphicsPref: state.graphicsPref, narrationOn: state.narrationOn, sfxOn: state.sfxOn,
+    }));
+    return true;
   } catch {
-    // Ignore quota errors
+    return false;
   }
 }
 

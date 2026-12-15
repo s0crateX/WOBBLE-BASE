@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
 import {
   CheckCircle2,
-  Cpu,
   Download,
   LockOpen,
   RotateCcw,
   Share,
   Smartphone,
-  Volume2,
-  VolumeX,
+  ChevronRight,
+  Users,
   WifiOff,
 } from 'lucide-react';
 import type { GraphicsPreference, WobbleStoreState } from '../lib/storage';
@@ -17,6 +16,9 @@ import { BottomSheet } from './SharedUI';
 
 /* ---------- Teacher Mode & Classroom Settings Sheet ---------- */
 interface TeacherSheetProps {
+  onSwitchLearner: () => void;
+  onOpenShortcut: () => void;
+  teacherDemo: boolean;
   open: boolean;
   store: WobbleStoreState;
   activeGraphicsMode: '3d' | 'lite2d';
@@ -30,6 +32,9 @@ interface TeacherSheetProps {
 }
 
 export const TeacherSettingsSheet: React.FC<TeacherSheetProps> = ({
+  onSwitchLearner,
+  onOpenShortcut,
+  teacherDemo,
   open,
   store,
   activeGraphicsMode,
@@ -46,161 +51,68 @@ export const TeacherSettingsSheet: React.FC<TeacherSheetProps> = ({
   return (
     <BottomSheet
       open={open}
-      title="Teacher Mode & Device Settings"
-      subtitle="Unlock sessions for class demos, switch 3D/Lite graphics, or adjust audio"
+      title={teacherDemo ? 'Teacher mode' : 'Device settings'}
+      subtitle={teacherDemo ? 'Demo progress and notes are separate from student work.' : store.nickname}
       onClose={() => {
         setConfirmReset(false);
         onClose();
       }}
     >
-      <div className="space-y-4">
-        {/* Teacher Unlock Toggle */}
-        <div className="bg-[#EEF6FF] border-2 border-[#241C47] rounded-2xl p-4 space-y-2.5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-[#241C47] flex items-center gap-1.5">
-                <LockOpen className="w-4 h-4 text-[#D91C79]" />
-                Teacher Mode: Unlock All 8 Sessions
-              </h3>
-              <p className="text-xs text-[#58507A] mt-0.5">
-                Jump freely to any session or step for class projection. Shortcut:{' '}
-                <span className="font-mono font-bold">Ctrl + Shift + T</span>
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={store.teacherUnlockedAll}
-              onClick={() => {
-                playSuccessSfx();
-                onToggleTeacherUnlock();
-              }}
-              className={`min-w-[68px] min-h-[42px] px-3 rounded-xl border-2 border-[#241C47] font-extrabold text-xs shrink-0 ${
-                store.teacherUnlockedAll
-                  ? 'bg-[#22C58B] text-[#241C47]'
-                  : 'bg-white text-[#58507A]'
-              }`}
-            >
-              {store.teacherUnlockedAll ? 'ON' : 'OFF'}
-            </button>
-          </div>
-        </div>
-
-        {/* Graphics Performance Selector (Zero-Lag Low-Spec Phone Control) */}
-        <div className="bg-[#FAF9FF] border-2 border-[#241C47] rounded-2xl p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-extrabold text-[#241C47] flex items-center gap-1.5">
-              <Cpu className="w-4 h-4 text-[#2FA8FF]" />
-              Graphics Mode ({activeGraphicsMode === '3d' ? '3D WebGL active' : 'Lite 2D active'})
-            </h3>
-          </div>
-          <p className="text-xs text-[#58507A]">
-            {isLowSpec
-              ? 'Optimized low-power GPU settings detected automatically. Switch to Lite 2D anytime for zero-GPU battery saving.'
-              : '3D WebGL uses batched instanced rendering with idle pause. Switch to Lite 2D anytime for older phones.'}
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'auto', label: 'Auto' },
-                { id: '3d', label: '3D WebGL' },
-                { id: 'lite2d', label: 'Lite 2D' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => {
-                  playTapSfx();
-                  onSetGraphicsPref(opt.id);
-                }}
-                className={`min-h-[44px] rounded-xl border-2 border-[#241C47] font-extrabold text-xs sm:text-sm ${
-                  store.graphicsPref === opt.id
-                    ? 'bg-[#FFD23F] text-[#241C47] shadow-[0_2px_0_#241C47]'
-                    : 'bg-white text-[#241C47]'
-                }`}
-              >
-                {opt.label}
+      <div className="device-options">
+        {teacherDemo && (
+          <button role="switch" aria-checked={store.teacherUnlockedAll}
+            onClick={() => { playSuccessSfx(); onToggleTeacherUnlock(); }}>
+            <LockOpen size={16} /> Unlock all 8 sessions
+          </button>
+        )}
+        <section>
+          <h3>DNA model</h3>
+          <p>Auto selects {isLowSpec ? '2D to reduce graphics load' : '3D on this device'}.</p>
+          <div role="group" aria-label="Graphics mode" className="mode-choice">
+            {(['auto', 'lite2d', '3d'] as const).map(mode => (
+              <button key={mode} aria-pressed={store.graphicsPref === mode}
+                onClick={() => { playTapSfx(); onSetGraphicsPref(mode); }}>
+                {mode === 'auto' ? 'Auto' : mode === '3d' ? '3D' : '2D'}
               </button>
             ))}
           </div>
+          {store.graphicsPref === '3d' && activeGraphicsMode !== '3d' &&
+            <p>3D is unavailable. The model is using 2D.</p>}
+        </section>
+        <div>
+          <button role="switch" aria-checked={store.sfxOn}
+            onClick={() => { playTapSfx(); onToggleSfx(); }}>Sound effects</button>
+          <button role="switch" aria-checked={store.narrationOn}
+            onClick={() => { playTapSfx(); onToggleNarration(); }}>Voice narration</button>
         </div>
-
-        {/* Audio & Offline Narration Controls */}
-        <div className="bg-[#FAF9FF] border-2 border-[#241C47] rounded-2xl p-4 space-y-2.5">
-          <h3 className="text-sm font-extrabold text-[#241C47]">
-            Offline Sound & Voice Narration
-          </h3>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                playTapSfx();
-                onToggleSfx();
-              }}
-              className={`min-h-[46px] px-3 rounded-xl border-2 border-[#241C47] font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 ${
-                store.sfxOn ? 'bg-[#DCFCE7] text-[#14532D]' : 'bg-white text-[#58507A]'
-              }`}
-            >
-              {store.sfxOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-              Sound Effects: {store.sfxOn ? 'ON' : 'OFF'}
+        <div>
+          <button onClick={() => { setConfirmReset(false); onOpenShortcut(); }}>
+            <Smartphone size={16} /> Phone shortcut and offline access <ChevronRight size={16} />
+          </button>
+          {!teacherDemo && (
+            <button onClick={() => { setConfirmReset(false); onSwitchLearner(); }}>
+              <Users size={16} /> Switch learner <ChevronRight size={16} />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                playTapSfx();
-                onToggleNarration();
-              }}
-              className={`min-h-[46px] px-3 rounded-xl border-2 border-[#241C47] font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 ${
-                store.narrationOn ? 'bg-[#DCFCE7] text-[#14532D]' : 'bg-white text-[#58507A]'
-              }`}
-            >
-              {store.narrationOn ? (
-                <Volume2 className="w-4 h-4" />
-              ) : (
-                <VolumeX className="w-4 h-4" />
-              )}
-              Voice Readout: {store.narrationOn ? 'ON' : 'OFF'}
-            </button>
-          </div>
-        </div>
-
-        {/* Reset Student Progress */}
-        <div className="border-t-2 border-[#EDE9FE] pt-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs text-[#58507A]">
-            Reset progress for <strong>{store.nickname || 'current student'}</strong> on this device
-          </div>
-          {!confirmReset ? (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="min-h-[40px] px-3.5 rounded-xl border-2 border-[#D4235F] text-[#D4235F] font-extrabold text-xs flex items-center gap-1.5"
-            >
-              <RotateCcw className="w-3.5 h-3.5" /> Reset Progress
-            </button>
-          ) : (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onResetProgress();
-                  setConfirmReset(false);
-                  onClose();
-                }}
-                className="min-h-[40px] px-3.5 rounded-xl bg-[#D4235F] text-white font-extrabold text-xs"
-              >
-                Confirm Reset
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="min-h-[40px] px-3 rounded-xl border-2 border-[#241C47] text-xs font-bold"
-              >
-                Cancel
-              </button>
-            </div>
           )}
         </div>
+        {!confirmReset ? (
+          <button className="danger-link" onClick={() => setConfirmReset(true)}>
+            <RotateCcw size={15} /> Reset progress
+          </button>
+        ) : (
+          <section>
+            <h3>Reset progress for {store.nickname}?</h3>
+            <p>This deletes all session progress, badges and lab notes on this device.</p>
+            <div className="sheet-actions">
+              <button onClick={() => setConfirmReset(false)}>Cancel</button>
+              <button className="danger" onClick={() => {
+                onResetProgress();
+                setConfirmReset(false);
+                onClose();
+              }}>Confirm reset</button>
+            </div>
+          </section>
+        )}
       </div>
     </BottomSheet>
   );
@@ -231,22 +143,23 @@ export const ShortcutGuideSheet: React.FC<ShortcutSheetProps> = ({
   return (
     <BottomSheet
       open={open}
-      title="Offline Mode & Phone Shortcut"
-      subtitle="Works 100% in your browser — no app store download required"
+      title="Phone shortcut"
+      subtitle="Open lessons from your home screen."
       onClose={onClose}
     >
       <div className="space-y-4">
-        <div className="bg-[#DCFCE7] border-2 border-[#0F8F55] rounded-2xl p-3.5 flex items-start gap-2.5 text-sm text-[#14532D]">
+        <div className="bg-[#f5f3fc] rounded-2xl p-3 flex items-start gap-2 text-sm">
           <WifiOff className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
             <p className="font-extrabold">
               {offlineReady
-                ? 'Cached for Offline Classroom Use!'
-                : 'Caching Automatically in Your Browser'}
+                ? 'All 8 sessions are ready offline'
+                : 'Offline access is not confirmed'}
             </p>
             <p className="text-xs font-semibold mt-0.5">
-              Once opened once, all 8 DNA labs, the 3D helix, Codon Chart, and Lab Log stay inside
-              your phone browser even with zero Wi-Fi or mobile data.
+              {offlineReady
+                ? 'Your browser has saved the app for offline use.'
+                : 'Stay connected while using the labs. Adding a shortcut alone does not save the lessons offline.'}
             </p>
           </div>
         </div>
@@ -262,15 +175,15 @@ export const ShortcutGuideSheet: React.FC<ShortcutSheetProps> = ({
                 setInstalledNow(true);
               }
             }}
-            className="wb-btn w-full min-h-[50px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base flex items-center justify-center gap-2"
+            className="wb-btn w-full min-h-10 px-3 py-2 rounded-xl bg-[#5539b4] text-white font-bold text-sm flex items-center justify-center gap-2"
           >
             <Download className="w-5 h-5" />
-            Add WOBBLE BASE Shortcut to Home Screen
+            Add to home screen
           </button>
         )}
 
         {(isInstalled || installedNow) && (
-          <div className="bg-[#EEF6FF] border-2 border-[#241C47] rounded-2xl p-3.5 text-sm font-bold text-[#241C47] flex items-center gap-2">
+          <div className="bg-[#EEF6FF] border border-[#d4d1df] rounded-2xl p-3.5 text-sm font-bold text-[#241C47] flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5 text-[#0F8F55] shrink-0" />
             WOBBLE BASE shortcut is already added on this phone!
           </div>
@@ -278,7 +191,7 @@ export const ShortcutGuideSheet: React.FC<ShortcutSheetProps> = ({
 
         {/* iPhone / iPad Safari Step-by-Step Guide */}
         <div
-          className={`border-2 border-[#241C47] rounded-2xl p-4 space-y-2.5 ${
+          className={`border border-[#d4d1df] rounded-2xl p-4 space-y-2.5 ${
             isIOS ? 'bg-[#FFFBEB]' : 'bg-[#FAF9FF]'
           }`}
         >
@@ -301,7 +214,7 @@ export const ShortcutGuideSheet: React.FC<ShortcutSheetProps> = ({
 
         {/* Android Chrome Fallback Guide (when browser prompt hasn't fired yet) */}
         {!isIOS && !isInstallable && !isInstalled && (
-          <div className="bg-[#FAF9FF] border-2 border-[#241C47] rounded-2xl p-4 space-y-2">
+          <div className="bg-[#FAF9FF] border border-[#d4d1df] rounded-2xl p-4 space-y-2">
             <h3 className="text-sm font-extrabold text-[#241C47]">
               Android (Chrome / Edge) — Manual Shortcut
             </h3>

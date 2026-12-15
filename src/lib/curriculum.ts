@@ -4,6 +4,7 @@ import type { GeneCaseId } from './storage';
 export interface QuizQuestion {
   prompt: string;
   options: string[];
+  matching?: boolean;
   answerIndex: number;
   hint: string;
   explanation: string;
@@ -22,6 +23,8 @@ export interface SessionMeta {
   quiz: QuizQuestion[];
 }
 
+const anatomyTerms = ['Nucleotide', 'Hydrogen bonds', 'Double helix', 'Nitrogenous base', 'Sugar-phosphate backbone'];
+
 export const SESSIONS: SessionMeta[] = [
   {
     id: 1,
@@ -30,42 +33,47 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Use models and labeled diagrams to represent the double helix structure of DNA.',
     topicTag: 'Double Helix Model',
     accent: '#FF4FA3',
-    summary: 'Assemble the DNA puzzle, explore the 3D double helix studio, and label all 5 core DNA parts.',
-    stepLabels: ['1 Puzzle', '2 3D Lab', '3 Label', '4 Check'],
+    summary: 'Identify ecosystems, assemble DNA, explore the model and sketch a labeled double helix.',
+    stepLabels: ['Recall', 'Puzzle', 'Lab', 'Sketch'],
     thinkPrompt: 'Why do you think DNA is shaped like a twisted ladder instead of a flat one?',
     quiz: [
       {
         prompt: 'What is the twisted ladder shape of the DNA molecule called?',
-        options: ['Single straight chain', 'Double helix', 'Flat sheet', 'Protein coil'],
-        answerIndex: 1,
+        matching: true,
+        options: anatomyTerms,
+        answerIndex: 2,
         hint: 'Two strands twist around each other like a spiral staircase.',
         explanation: 'DNA forms a double helix, described by Watson and Crick in 1953 using X-ray images from Franklin and Wilkins.',
       },
       {
-        prompt: 'Which parts alternate to form the sides (backbone) of the DNA ladder?',
-        options: ['Bases and hydrogen bonds', 'Deoxyribose sugar and phosphate', 'Proteins and fats', 'Only nitrogenous bases'],
-        answerIndex: 1,
+        prompt: 'Which structure forms the sides of the ladder from alternating sugars and phosphates?',
+        matching: true,
+        options: anatomyTerms,
+        answerIndex: 4,
         hint: 'Two parts alternate along each outer rail.',
         explanation: 'Alternating deoxyribose sugar and phosphate groups form the sugar-phosphate backbone.',
       },
       {
         prompt: 'Which part of DNA carries the genetic code using A, T, C, and G?',
-        options: ['Phosphate group', 'Nitrogenous base', 'Hydrogen bond', 'Cell membrane'],
-        answerIndex: 1,
+        matching: true,
+        options: anatomyTerms,
+        answerIndex: 3,
         hint: 'These form the colored rungs of the ladder.',
         explanation: 'The order of nitrogenous bases (Adenine, Thymine, Cytosine, Guanine) stores the genetic code.',
       },
       {
         prompt: 'What holds the two paired bases together across each rung (2 between A–T, 3 between G–C)?',
-        options: ['Hydrogen bonds', 'Phosphate links', 'Sugar rings', 'Cell walls'],
-        answerIndex: 0,
+        matching: true,
+        options: anatomyTerms,
+        answerIndex: 1,
         hint: 'They are weak individually, allowing DNA to unzip for copying.',
         explanation: 'Weak hydrogen bonds hold paired bases together—2 between A and T, and 3 between G and C.',
       },
       {
         prompt: 'What is one sugar, one phosphate, and one nitrogenous base together called?',
-        options: ['Chromosome', 'Nucleotide', 'Codon', 'Enzyme'],
-        answerIndex: 1,
+        matching: true,
+        options: anatomyTerms,
+        answerIndex: 0,
         hint: 'It is the single repeating building block of DNA.',
         explanation: 'A nucleotide (sugar + phosphate + base) is the basic building block of DNA.',
       },
@@ -78,107 +86,92 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Explain the role of DNA, genes, and chromosomes in the transmission of traits.',
     topicTag: 'Cell → Gene',
     accent: '#2FA8FF',
-    summary: 'Play Reyal or DNAtotoo, zoom from a living cell down to a single gene, and build the Ladder of Life.',
-    stepLabels: ['1 Hook', '2 Zoom Lab', '3 Ladder', '4 Check'],
-    thinkPrompt: 'How does packaging 6 feet of DNA into 46 chromosomes help protect our genetic instructions?',
+    summary:
+      'Review DNA, solve five picture cards and build the Ladder of Life. Explain how genetic information passes from parents to offspring.',
+    stepLabels: ['Review', 'Cards', 'Ladder', 'Reflect'],
+    thinkPrompt: 'How do genes on chromosomes help explain why children resemble their parents?',
     quiz: [
       {
-        prompt: 'What is the correct order of genetic organization from LARGEST to SMALLEST?',
-        options: [
-          'Gene → DNA → Chromosome → Nucleus → Cell',
-          'Cell → Nucleus → Chromosome → DNA → Gene',
-          'Nucleus → Cell → DNA → Gene → Chromosome',
-          'Cell → Chromosome → Nucleus → Gene → DNA',
-        ],
+        prompt: 'A segment of DNA that carries instructions for a trait.',
         answerIndex: 1,
-        hint: 'Start with the whole living unit and zoom inward to the shortest DNA segment.',
-        explanation: 'From largest to smallest: Cell → Nucleus → Chromosome → DNA → Gene.',
+        hint: 'Look for one section of the DNA molecule.',
+        explanation: 'A gene can provide instructions for a protein that affects a trait.',
       },
       {
-        prompt: 'A segment of DNA that carries the instructions for a specific trait or protein is called a...',
-        options: ['Cell', 'Nucleus', 'Gene', 'Ribosome'],
-        answerIndex: 2,
-        hint: 'Each chromosome holds hundreds to thousands of these.',
-        explanation: 'A gene is a specific segment of DNA with instructions for making a protein that affects a trait.',
+        prompt: 'A thread-like structure that packages DNA and holds many genes.',
+        answerIndex: 3,
+        hint: 'Humans typically have 23 pairs of these in a body cell.',
+        explanation: 'A chromosome is made of DNA and proteins and contains many genes.',
       },
       {
-        prompt: 'How many chromosomes are typically found in a human body cell?',
-        options: ['23 total', '46 arranged in 23 pairs', '92 arranged in 46 pairs', '12 total'],
-        answerIndex: 1,
-        hint: 'One set of 23 comes from the mother and one set of 23 from the father.',
-        explanation: 'Human body cells have 46 chromosomes (23 pairs): 22 pairs of autosomes plus XX or XY.',
+        prompt: 'The part of a cell that holds its chromosomes.',
+        answerIndex: 4,
+        hint: 'This compartment has a protective envelope.',
+        explanation: 'The nucleus protects the chromosomes in plant and animal cells.',
       },
       {
-        prompt: 'Which compartment inside plant and animal cells stores and protects chromosomes?',
-        options: ['Cell wall', 'Nucleus', 'Cytoplasm only', 'Vacuole'],
-        answerIndex: 1,
-        hint: 'Think of the cell’s control center.',
-        explanation: 'The nucleus protects the chromosomes inside the cell.',
-      },
-      {
-        prompt: 'Which structure is a tightly coiled package of DNA and protein that holds many genes?',
-        options: ['Chromosome', 'Phosphate', 'Hydrogen bond', 'Triplet'],
+        prompt: 'The molecule that stores genetic information in the order of its bases.',
         answerIndex: 0,
-        hint: 'Without this packaging, 6 feet of DNA could not fit inside one cell.',
-        explanation: 'Chromosomes compactly package DNA and protein so it fits safely inside the nucleus.',
+        hint: 'Its two strands form a double helix.',
+        explanation: 'DNA stores information in the sequence of its four bases.',
       },
-    ],
+      {
+        prompt: 'The basic unit of life.',
+        answerIndex: 2,
+        hint: 'In the model, it surrounds all the other levels.',
+        explanation: 'A cell is the smallest living unit of an organism.',
+      },
+    ].map((question) => ({
+      ...question,
+      matching: true,
+      options: ['DNA', 'Gene', 'Cell', 'Chromosome', 'Nucleus'],
+    })),
   },
   {
     id: 3,
     title: 'From DNA to Protein',
     shortTitle: 'DNA to Protein',
-    competency: 'Use a DNA sequence simulation to determine mRNA and amino acid sequences with a codon chart.',
+    competency: 'Explain how chromosomes, DNA and genes contribute to traits. Use a codon chart to translate mRNA.',
     topicTag: 'Transcription & Codons',
     accent: '#FFD23F',
-    summary: 'Trace DNA to visible traits, run the ribosome pipeline, and test how 1 base change alters a protein.',
-    stepLabels: ['1 Pathway', '2 Ribosome', '3 Mutate', '4 Check'],
-    thinkPrompt: 'Why does DNA usually affect a visible trait through proteins rather than directly?',
+    summary: 'Trace a gene to a trait, translate three codons and compare results after changing one DNA base.',
+    stepLabels: ['Review', 'Predict', 'Lab', 'Model'],
+    thinkPrompt: 'Share one insight about how a gene can influence a trait through a protein.',
     quiz: [
       {
-        prompt: 'During which process is a gene’s DNA sequence copied into messenger RNA (mRNA)?',
-        options: ['Translation', 'Transcription', 'Replication', 'Digestion'],
-        answerIndex: 1,
-        hint: 'Think of copying a script into a messenger note.',
-        explanation: 'During transcription, DNA is copied into mRNA (A→U, T→A, C→G, G→C).',
+        prompt: 'Structures in cells that contain tightly packaged DNA are called ____.',
+        options: ['Chromosomes', 'Ribosomes', 'Codons', 'Amino acids'],
+        answerIndex: 0,
+        hint: 'Think of the structures inside the nucleus.',
+        explanation: 'Chromosomes package DNA with proteins.',
       },
       {
-        prompt: 'During translation, mRNA is read in groups of three bases called...',
-        options: ['Chromosomes', 'Codons', 'Nucleotides', 'Backbones'],
-        answerIndex: 1,
-        hint: 'For example: AUG | GCU | GAA.',
-        explanation: 'Groups of three mRNA bases are called codons, and each specifies an amino acid or stop signal.',
+        prompt: 'Specific sections of DNA that carry instructions for making a functional product are called ____.',
+        options: ['Genes', 'Cells', 'Proteins', 'Nuclei'],
+        answerIndex: 0,
+        hint: 'One chromosome carries many of these sections.',
+        explanation: 'Genes carry instructions for products such as proteins or functional RNA.',
       },
       {
-        prompt: 'A DNA template strand reads T-A-C. What is the matching mRNA codon?',
-        options: ['A-T-G', 'A-U-G', 'U-A-C', 'G-C-A'],
-        answerIndex: 1,
-        hint: 'In mRNA, Adenine pairs with Uracil (U) instead of Thymine (T).',
-        explanation: 'Template T→A, A→U, C→G gives AUG (Methionine, the START codon).',
+        prompt: 'The four bases that store information in DNA are ____.',
+        options: ['A, T, C and G', 'A, U, C and G', 'A, T, U and G', 'T, U, C and G'],
+        answerIndex: 0,
+        hint: 'Which set leaves out uracil?',
+        explanation: 'DNA stores information in the order of its bases A, T, C, and G.',
       },
       {
-        prompt: 'Which pathway correctly summarizes how genetic information leads to a trait?',
-        options: [
-          'Protein → mRNA → DNA → Gene → Trait',
-          'Chromosome → DNA → Gene → mRNA → Protein → Effect on a trait',
-          'Trait → Gene → Chromosome → mRNA',
-          'mRNA → Chromosome → Protein → DNA',
-        ],
-        answerIndex: 1,
-        hint: 'Start from where DNA is packaged and end with the visible effect.',
-        explanation: 'Information flows: Chromosome → DNA → gene → mRNA → protein → effect on a trait.',
+        prompt: 'During ____, a gene’s DNA sequence is copied into messenger RNA.',
+        options: ['Transcription', 'Translation', 'Replication', 'Folding'],
+        answerIndex: 0,
+        hint: 'Think of the step that makes a messenger copy.',
+        explanation: 'Transcription uses a DNA template to make messenger RNA.',
       },
       {
-        prompt: 'What can happen when one DNA base in a gene changes?',
-        options: [
-          'It always destroys the entire cell immediately',
-          'It may alter an amino acid and trait, or have no visible effect',
-          'It turns DNA into a fat molecule',
-          'It stops all traits from being inherited',
-        ],
-        answerIndex: 1,
-        hint: 'Remember what you saw when testing single-base changes in the simulation.',
-        explanation: 'A single-base change may alter the amino acid and trait, or stay silent with no visible effect.',
+        prompt: 'During translation, mRNA is read in groups of three bases called ____.',
+        options: ['Codons', 'Genes', 'Chromosomes', 'Proteins'],
+        answerIndex: 0,
+        hint: 'Think of the groups you looked up in the chart.',
+        explanation: 'Each codon specifies an amino acid or signals a stop.',
       },
     ],
   },
@@ -186,13 +179,20 @@ export const SESSIONS: SessionMeta[] = [
     id: 4,
     title: 'DNA Replication Lab',
     shortTitle: 'Replication Lab',
-    competency: 'Explain how DNA replication copies genetic information through Unzip, Build, and Seal.',
+    competency: 'Explain how DNA replication passes genetic instructions for traits to new cells.',
     topicTag: 'Unzip · Build · Seal',
     accent: '#22C58B',
-    summary: 'Take the prediction poll, dock all 5 replication enzymes on the fork, and build 5′→3′ daughter strands.',
-    stepLabels: ['1 Poll', '2 Fork Lab', '3 Build', '4 Check'],
-    thinkPrompt: 'Why is semi-conservative replication essential before a cell divides for growth and repair?',
+    summary: 'Unzip one DNA molecule, build both strands and seal the fragments. See how new cells receive the same instructions.',
+    stepLabels: ['Poll', 'Predict', 'Lab', 'Apply'],
+    thinkPrompt: 'Revisit your first vote. Does every change in DNA change a trait?',
     quiz: [
+      {
+        prompt: 'What base pairs with thymine (T) in DNA?',
+        options: ['Adenine (A)', 'Cytosine (C)', 'Guanine (G)', 'Thymine (T)'],
+        answerIndex: 0,
+        hint: 'Cytosine pairs with guanine. Which other base pairs with thymine?',
+        explanation: 'Adenine pairs with thymine in DNA.',
+      },
       {
         prompt: 'Which enzyme unwinds and unzips the DNA double helix at the replication fork?',
         options: ['DNA ligase', 'Helicase', 'Primase', 'Amylase'],
@@ -203,21 +203,21 @@ export const SESSIONS: SessionMeta[] = [
       {
         prompt: 'What are Okazaki fragments?',
         options: [
-          'Broken chromosomes caused by sunlight',
+          'Short RNA primers that start a new strand',
           'Short DNA sections built on the lagging strand',
           'Hydrogen bonds between A and T',
-          'RNA ribosomes outside the nucleus',
+          'Enzymes that separate the two strands',
         ],
         answerIndex: 1,
         hint: 'Because DNA strands are antiparallel, one new strand is made in short pieces.',
         explanation: 'DNA polymerase only builds 5′→3′, so the lagging strand is made in short Okazaki fragments.',
       },
       {
-        prompt: 'In which direction does DNA polymerase add new nucleotides to a growing strand?',
-        options: ['3′ to 5′ only', '5′ to 3′ only', 'Randomly from the middle', 'Sideways across rungs'],
+        prompt: 'Why does DNA polymerase build in the 5′ to 3′ direction?',
+        options: ['It adds bases only at the 5′ end', 'It can add nucleotides only at the 3′ end', 'Both templates run in the same direction', 'Ligase reverses the growing strand'],
         answerIndex: 1,
         hint: 'It can only add a new nucleotide to the 3′ end.',
-        explanation: 'DNA polymerase adds nucleotides exclusively in the 5′ to 3′ direction.',
+        explanation: 'Adding each nucleotide to the growing 3′ end makes the new strand grow from 5′ to 3′.',
       },
       {
         prompt: 'What is the job of DNA ligase during the Seal stage?',
@@ -232,28 +232,16 @@ export const SESSIONS: SessionMeta[] = [
         explanation: 'DNA ligase seals the nicks between Okazaki fragments to form a continuous backbone.',
       },
       {
-        prompt: 'What is the final result of semi-conservative DNA replication?',
+        prompt: 'Why is accurate DNA replication important for traits?',
         options: [
-          'Two DNA molecules, each with one original strand and one newly made strand',
-          'One molecule with two old strands and one with two brand-new strands',
-          'A single strand of RNA',
-          'Half as many chromosomes',
+          'New cells receive the genetic instructions that contribute to traits',
+          'Each new cell receives only half the genetic instructions',
+          'Every new cell develops a different trait',
+          'It prevents the environment from affecting traits',
         ],
         answerIndex: 0,
-        hint: 'Semi-conservative means each copy keeps half of the original.',
-        explanation: 'Each identical daughter DNA molecule keeps one original template strand and one new strand.',
-      },
-      {
-        prompt: 'During DNA replication, which nitrogenous base pairs with Thymine (T), and why must copying be accurate?',
-        options: [
-          'Guanine (G); so cells randomly change traits every division',
-          'Adenine (A); so new cells inherit accurate genetic instructions for traits',
-          'Cytosine (C); so chromosomes disappear',
-          'Uracil (U); so DNA turns into lipid',
-        ],
-        answerIndex: 1,
-        hint: 'Remember A–T base pairing and why growing bodies need exact copies of DNA.',
-        explanation: 'Adenine (A) always pairs with Thymine (T), ensuring daughter cells receive accurate instructions for traits.',
+        hint: 'Think about what each new cell needs for growth and repair.',
+        explanation: 'Copying DNA before division gives both cells the instructions carried by genes.',
       },
     ],
   },
@@ -264,44 +252,44 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Differentiate substitution, insertion, and deletion by modeling changes on a short DNA sequence.',
     topicTag: 'Point Mutations',
     accent: '#FF4FA3',
-    summary: 'Spot word-code changes, mutate A T C G G A into 3 copies, and reflect on Sickle Cell GAG → GTG.',
-    stepLabels: ['1 Word Game', '2 Builder', '3 Scientist', '4 Check'],
-    thinkPrompt: 'In sickle cell anemia, changing just one letter (GAG → GTG) reshapes red blood cells. Why do tiny DNA edits matter?',
+    summary: 'Spot word changes, build three copies of A T C G G A and compare how each edit changes the sequence.',
+    stepLabels: ['Review', 'Words', 'Lab', 'Apply'],
+    thinkPrompt: 'Which changes affected the number of bases? Explain why even a single change can matter.',
     quiz: [
       {
         prompt: 'A mutation is a change in the...',
-        options: ['Size of the cell', 'DNA sequence or chromosome', 'Number of lungs', 'Color of the microscope'],
+        options: ['Size of the cell', 'DNA or chromosome', 'Number of cells', 'Color of the DNA'],
         answerIndex: 1,
         hint: 'Mutations alter the genetic code itself.',
         explanation: 'A mutation is any change in the DNA sequence or in the structure/number of chromosomes.',
       },
       {
-        prompt: 'A T C G G A changes to A T G G G A (C swapped for G). What type of mutation is this?',
+        prompt: 'A T C G G A changes to A T G G G A. What type of mutation is this?',
         options: ['Insertion', 'Deletion', 'Substitution', 'Replication'],
         answerIndex: 2,
         hint: 'One letter was swapped, and the total stayed 6 bases.',
         explanation: 'Swapping one base for another without changing base count is a substitution.',
       },
       {
-        prompt: 'A T C G G A changes to A T C A G G A (an extra A is added). What type of mutation is this?',
+        prompt: 'A T C G G A changes to A T C A G G A. What type of mutation is this?',
         options: ['Insertion', 'Deletion', 'Substitution', 'Replication'],
         answerIndex: 0,
         hint: 'The base count increased from 6 to 7.',
         explanation: 'Adding an extra base into the sequence is an insertion.',
       },
       {
-        prompt: 'A T C G G A changes to A T G G A (the C is removed). What type of mutation is this?',
-        options: ['Insertion', 'Deletion', 'Substitution', 'Transcription'],
+        prompt: 'A T C G G A changes to A T G G A. What type of mutation is this?',
+        options: ['Insertion', 'Deletion', 'Substitution', 'Replication'],
         answerIndex: 1,
         hint: 'The base count dropped from 6 to 5.',
         explanation: 'Removing a base from the sequence is a deletion.',
       },
       {
         prompt: 'Which type of point mutation does NOT change the total number of bases?',
-        options: ['Insertion', 'Substitution', 'Deletion', 'Frameshift'],
+        options: ['Insertion', 'Substitution', 'Deletion', 'All of them'],
         answerIndex: 1,
         hint: 'Swapping 1 base for 1 base keeps the length equal.',
-        explanation: 'Substitution keeps the exact same number of bases, while insertion and deletion shift the reading frame.',
+        explanation: 'A substitution replaces one base with another. The total number of bases stays the same.',
       },
     ],
   },
@@ -312,68 +300,61 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Compare chromosomal segment changes and identify radiation, chemical, infectious, and copying-error causes.',
     topicTag: 'Card Sort & Mutagens',
     accent: '#2FA8FF',
-    summary: 'Beat the 5-second pattern memory test, sort G-banded chromosomes, and classify the 4 mutagen causes.',
-    stepLabels: ['1 Memory', '2 Card Sort', '3 Causes', '4 Check'],
-    thinkPrompt: 'What everyday habits at home or school help protect your cells’ DNA from mutagens?',
+    summary: 'Copy a pattern, sort four chromosome changes and identify possible causes of mutations.',
+    stepLabels: ['Recall', 'Memory', 'Sort', 'Causes'],
+    thinkPrompt: 'What can you do at home or at school to protect your DNA?',
     quiz: [
       {
-        prompt: 'Which term describes a change in a DNA sequence or chromosome structure?',
-        options: ['Photosynthesis', 'Mutation', 'Osmosis', 'Digestion'],
+        prompt: 'Which term means a change in DNA or a chromosome?',
+        options: ['Mutation', 'Digestion', 'Respiration', 'Growth'],
+        answerIndex: 0,
+        hint: 'Think of the changes you sorted in the lab.',
+        explanation: 'A mutation is a change in DNA or chromosomes.',
+      },
+      {
+        prompt: 'Too much exposure to sunlight is an example of which cause?',
+        options: ['Chemical', 'Radiation', 'Infectious agent', 'Copying error'],
         answerIndex: 1,
-        hint: 'It is the core topic connecting point and chromosomal changes.',
-        explanation: 'A mutation is any change in the DNA sequence or in the structure or number of chromosomes.',
+        hint: 'Think about the energy carried by ultraviolet rays.',
+        explanation: 'Ultraviolet radiation in sunlight can damage DNA.',
       },
       {
-        prompt: 'When a chromosome segment is flipped backwards (A-B-C-D-E → A-D-C-B-E), it is called...',
-        options: ['Deletion', 'Duplication', 'Inversion', 'Translocation'],
-        answerIndex: 2,
-        hint: 'Think of reversing or inverting a section.',
-        explanation: 'Inversion happens when a chromosome segment breaks off, reverses direction, and reattaches.',
-      },
-      {
-        prompt: 'Too much unprotected exposure to ultraviolet (UV) rays from sunlight is an example of...',
-        options: ['Chemical mutagen', 'Radiation', 'Infectious agent', 'Copying error'],
-        answerIndex: 1,
-        hint: 'Sunlight UV and X-rays are forms of energy waves.',
-        explanation: 'UV rays and X-rays are radiation mutagens that can damage DNA.',
-      },
-      {
-        prompt: 'A virus inserts its genetic material into a host cell’s DNA and disrupts a gene. What is the cause?',
+        prompt: 'A virus adds its genetic material to a cell’s DNA. What is the cause?',
         options: ['Radiation', 'Chemical', 'Infectious agent', 'Copying error'],
         answerIndex: 2,
-        hint: 'Viruses like HPV and Hepatitis B are biological germs.',
-        explanation: 'Certain viruses act as infectious agents that can disrupt host DNA.',
+        hint: 'Which category includes viruses?',
+        explanation: 'Some viruses are infectious agents that can disrupt genes.',
       },
       {
-        prompt: 'A wrong base is accidentally added while a cell copies its DNA before dividing. What caused this?',
-        options: ['Radiation', 'Copying error', 'Chemical solvent', 'Translocation'],
+        prompt: 'A wrong base is added while DNA is being copied. What causes this mutation?',
+        options: ['Radiation', 'Copying error', 'Translation', 'Chemical'],
         answerIndex: 1,
-        hint: 'Even without outside mutagens, DNA replication can occasionally make typos.',
-        explanation: 'Spontaneous mistakes during DNA replication are called copying errors.',
+        hint: 'Think about the step in replication when the mistake happened.',
+        explanation: 'A copying error can become a mutation if it goes uncorrected.',
       },
       {
-        prompt: 'Which habit helps protect your DNA from environmental mutagens?',
+        prompt: 'Which helps protect your DNA?',
         options: [
-          'Staying long under noon sun without protection',
-          'Inhaling tobacco smoke',
-          'Using sun protection and avoiding cigarette smoke',
-          'Handling industrial solvents with bare hands',
+          'Staying out in the noon sun for a long time',
+          'Inhaling smoke',
+          'Using sun protection',
+          'Handling chemicals without gloves',
         ],
         answerIndex: 2,
-        hint: 'Choose the option that lowers UV and chemical exposure.',
-        explanation: 'Sunscreen/shade, avoiding tobacco smoke, and safe chemical handling reduce DNA damage.',
+        hint: 'Which action reduces exposure to harmful rays?',
+        explanation: 'Using sun protection helps reduce exposure to ultraviolet radiation.',
       },
     ],
   },
   {
     id: 7,
     title: 'Beneficial Effects of Mutations',
-    shortTitle: 'Beneficial & Context',
+    shortTitle: 'Beneficial mutations',
     competency: 'Explain how DNA changes produce beneficial traits depending on the environment using real-life cases.',
     topicTag: 'Adaptation & Wobble',
     accent: '#FFD23F',
-    summary: 'Test the claim "All mutations are harmful", compare Wobble codons, and flip real-life environments.',
-    stepLabels: ['1 Claim', '2 Wobble', '3 Cases', '4 Check'],
+    summary: 'Test the claim "All mutations are harmful", compare codons and see when a trait helps.',
+    stepLabels: ['Recall', 'Claim', 'Lab', 'Cases'],
     thinkPrompt: 'Can a mutation that helps an organism survive today become neutral or unhelpful if the environment changes?',
     quiz: [
       {
@@ -405,8 +386,8 @@ export const SESSIONS: SessionMeta[] = [
         options: [
           'It gives complete immunity to all bacteria and viruses',
           'Carrying one mutated copy helps protect against severe malaria',
-          'It doubles lung capacity',
-          'It prevents any genes from being inherited',
+          'It increases speed and muscle strength',
+          'It guarantees that no offspring inherit a genetic variant',
         ],
         answerIndex: 1,
         hint: 'One copy protects against severe malaria, while two copies cause sickle cell disease.',
@@ -415,10 +396,10 @@ export const SESSIONS: SessionMeta[] = [
       {
         prompt: 'How does the CCR5-delta32 deletion increase resistance to common HIV strains?',
         options: [
-          'It speeds up red blood cell division',
+          'It speeds up white blood cell division',
           'It breaks down viral DNA in the stomach',
           'It alters a cell-surface receptor so the virus has trouble entering immune cells',
-          'It converts milk sugar into energy',
+          'It turns milk sugar into extra energy',
         ],
         answerIndex: 2,
         hint: 'HIV relies on a specific doorway (receptor) on immune cells.',
@@ -427,31 +408,31 @@ export const SESSIONS: SessionMeta[] = [
       {
         prompt: 'What do nylon-eating bacteria demonstrate about beneficial mutations?',
         options: [
-          'Mutations only happen in large animals, never in microbes',
+          'Mutations only happen in wild animals, never in microbes',
           'A trait is always helpful regardless of surroundings',
           'Organisms can gain survival advantages in brand-new, human-made environments',
           'Beneficial mutations remove all genetic variation',
         ],
         answerIndex: 2,
         hint: 'Synthetic nylon did not exist until the 20th century!',
-        explanation: 'Bacteria evolved nylonase activity after synthetic nylon appeared, proving adaptation works even in human-made niches.',
+        explanation: 'Enzymes that break down nylon byproducts can help bacteria use a new food source.',
       },
     ],
   },
   {
     id: 8,
     title: 'Harmful & Neutral Effects',
-    shortTitle: '4-Gene Live Lab',
+    shortTitle: 'Mutation effects',
     competency: 'Model how DNA changes affect proteins and organisms, and classify effects as neutral or harmful.',
     topicTag: 'DNA → Organism Lab',
     accent: '#22C58B',
     summary: 'Crack the 3-clue mystery, run the live 4-gene organism lab (HBB, CFTR, TP53, MC1R), and earn all badges.',
-    stepLabels: ['1 Mystery', '2 4-Gene Lab', '3 Classify', '4 Check'],
-    thinkPrompt: 'Why are neutral mutations the most common outcome of DNA changes in living organisms?',
+    stepLabels: ['Recall', 'Mystery', 'Lab', 'Classify'],
+    thinkPrompt: 'What evidence tells you whether a mutation is harmful or neutral in its environment?',
     quiz: [
       {
-        prompt: 'Which condition results when a mutation disrupts membrane transport, causing thick sticky mucus in the lungs?',
-        options: ['Sickle cell anemia', 'Cystic fibrosis', 'Free earlobes', 'Silent wobble mutation'],
+        prompt: 'Which condition causes thick, sticky mucus in the lungs and blocked digestive ducts?',
+        options: ['Sickle cell anemia', 'Cystic fibrosis', 'Color blindness', 'A silent mutation'],
         answerIndex: 1,
         hint: 'Think of the CFTR membrane channel gene.',
         explanation: 'Cystic fibrosis disrupts CFTR chloride transport across cell membranes, leading to thick mucus buildup.',
@@ -459,10 +440,10 @@ export const SESSIONS: SessionMeta[] = [
       {
         prompt: 'What change to red blood cells happens in sickle cell anemia (HBB mutation)?',
         options: [
-          'They become larger and softer',
-          'They turn completely transparent',
-          'They become rigid and crescent-shaped and can block blood flow',
-          'They lose their nucleus twice',
+          'They become larger and rounder',
+          'They lose their hemoglobin',
+          'They become rigid and crescent-shaped',
+          'They become transparent',
         ],
         answerIndex: 2,
         hint: 'Look at the shape of sickled cells in the HBB vessel animation.',
@@ -472,9 +453,9 @@ export const SESSIONS: SessionMeta[] = [
         prompt: 'How can mutations in genes like TP53 contribute to cancer?',
         options: [
           'They stop all cells from ever dividing',
-          'They disrupt genes that control cell division and DNA repair, allowing unchecked tumor growth',
-          'They always improve protein folding',
-          'They change earlobe shape',
+          'They can disrupt genes that control cell division or repair DNA',
+          'They always improve cell function',
+          'They change every cell in the body',
         ],
         answerIndex: 1,
         hint: 'TP53 normally acts as the brake on damaged cell division.',
@@ -483,10 +464,10 @@ export const SESSIONS: SessionMeta[] = [
       {
         prompt: 'Why might a silent base substitution have NO noticeable effect on a protein?',
         options: [
-          'It deletes the entire chromosome',
+          'It removes the gene from DNA',
           'It changes a DNA codon without changing the amino acid added to the protein',
           'It stops DNA replication permanently',
-          'It forces the protein to fold inside-out',
+          'It always changes the protein’s shape',
         ],
         answerIndex: 1,
         hint: 'Check the Codon Chart—several codons code for the exact same amino acid!',
@@ -496,7 +477,7 @@ export const SESSIONS: SessionMeta[] = [
         prompt: 'Which is an example of a usually NEUTRAL inherited variation?',
         options: [
           'A mutation causing uncontrolled tumor growth',
-          'A mutation causing crescent-shaped red blood cells',
+          'A mutation that blocks blood flow',
           'Free or attached earlobes',
           'A mutation blocking lung mucus clearance',
         ],
@@ -565,371 +546,148 @@ export interface MutagenScenario {
 
 export const MUTAGEN_SCENARIOS: MutagenScenario[] = [
   {
-    id: 'm1',
-    scenario: 'Long exposure to strong noon ultraviolet (UV) sunlight without shade or sunscreen.',
-    cause: 'radiation',
-    protection: 'Use sunscreen, wear hats/sleeves, and seek shade at peak noon sun.',
-    explanation: 'UV light is radiation that can fuse adjacent DNA bases.',
-  },
-  {
-    id: 'm2',
-    scenario: 'Inhaling toxic chemicals in cigarette and tobacco smoke.',
-    cause: 'chemical',
-    protection: 'Avoid smoking and stay away from secondhand tobacco smoke.',
-    explanation: 'Tobacco smoke contains chemical mutagens that directly react with DNA.',
-  },
-  {
-    id: 'm3',
-    scenario: 'Human papillomavirus (HPV) inserts viral genetic material into a host cell’s DNA.',
-    cause: 'infectious',
-    protection: 'Practice preventive healthcare and vaccination when recommended.',
-    explanation: 'Viruses like HPV and Hepatitis B are infectious agents that can disrupt host genes.',
-  },
-  {
-    id: 'm4',
-    scenario: 'DNA polymerase accidentally pairs the wrong nucleotide while copying DNA before cell division.',
+    id: 'copy',
+    scenario: 'A mistake occurs while DNA is being copied.',
     cause: 'copying',
-    protection: 'Cells rely on built-in DNA proofreading and repair enzymes.',
-    explanation: 'Spontaneous mistakes during replication are copying errors.',
+    protection: 'Cells can catch many of these mistakes through proofreading and repair.',
+    explanation: 'A copying error can change a DNA sequence.',
   },
   {
-    id: 'm5',
-    scenario: 'Repeated medical X-rays taken without protective lead shielding.',
+    id: 'rays',
+    scenario: 'A cell is exposed to certain harmful rays.',
     cause: 'radiation',
-    protection: 'Use lead aprons and follow medical safety limits for X-rays.',
-    explanation: 'X-rays are high-energy ionizing radiation capable of breaking DNA strands.',
+    protection: 'Use sun protection and seek shade.',
+    explanation: 'Ultraviolet radiation from the sun can damage DNA.',
   },
   {
-    id: 'm6',
-    scenario: 'Handling industrial benzene solvents with bare hands and no ventilation.',
+    id: 'substance',
+    scenario: 'A cell encounters a substance that can cause mutations.',
     cause: 'chemical',
-    protection: 'Wear protective gloves and work in well-ventilated spaces.',
-    explanation: 'Benzene is a well-known chemical mutagen.',
+    protection: 'Avoid tobacco smoke.',
+    explanation: 'Some chemicals, including substances in tobacco smoke, can damage DNA.',
+  },
+  {
+    id: 'virus',
+    scenario: 'Certain viruses interfere with normal cell processes.',
+    cause: 'infectious',
+    protection: 'Discuss ways to prevent infections with your teacher.',
+    explanation: 'Viruses are infectious agents. Some can disrupt genetic material in cells.',
   },
 ];
 
 /* ---------- Session 7 Real-Life Beneficial Mutation Cases ---------- */
-export interface BeneficialCase {
-  id: string;
-  title: string;
-  organism: string;
-  dnaChange: string;
-  proteinTrait: string;
-  envA: {
-    name: string;
-    verdict: 'Beneficial' | 'Neutral' | 'Costly';
-    outcome: string;
-    fitnessPct: number;
-  };
-  envB: {
-    name: string;
-    verdict: 'Beneficial' | 'Neutral' | 'Costly';
-    outcome: string;
-    fitnessPct: number;
-  };
-  secondarySource: string;
-}
-
-export const BENEFICIAL_CASES: BeneficialCase[] = [
+export const BENEFICIAL_CASES = [
   {
     id: 'lactase',
-    title: 'Lactase Persistence',
-    organism: 'Humans',
-    dnaChange: 'Regulatory DNA base change near the LCT (lactase) gene keeps the gene switched ON after infancy.',
-    proteinTrait: 'Adults keep making the lactase enzyme and can digest milk sugar (lactose) smoothly.',
-    envA: {
-      name: 'Dairy-Herding Diet',
-      verdict: 'Beneficial',
-      outcome: 'Provides a steady year-round source of calories, protein, calcium, and clean hydration.',
-      fitnessPct: 92,
-    },
-    envB: {
-      name: 'No Dairy in Diet',
-      verdict: 'Neutral',
-      outcome: 'Offers no survival edge where milk is absent; makes little difference to health.',
-      fitnessPct: 54,
-    },
-    secondarySource: 'Grade 9 Science Lesson Log & Human Genetics Reference',
+    title: 'Lactase persistence',
+    baseline: 'Lactase levels usually fall after childhood, making milk sugar harder to digest.',
+    dnaChange: 'A regulatory change near the lactase gene keeps it active after childhood.',
+    proteinTrait: 'Adults continue producing lactase, an enzyme that breaks down milk sugar.',
+    settings: ['With dairy', 'No dairy'],
+    outcomes: ['Milk provides an extra source of nutrients when adults can digest lactose.', 'Without dairy in the diet, digesting lactose offers little advantage.'],
+    source: 'MedlinePlus Genetics · Lactose intolerance',
+    url: 'https://medlineplus.gov/genetics/condition/lactose-intolerance/',
   },
   {
-    id: 'sickle-trait',
-    title: 'Sickle Cell Trait (1 Copy)',
-    organism: 'Humans (HbAS Carriers)',
-    dnaChange: 'Single base substitution (GAG → GTG) in one of the two hemoglobin (HBB) gene copies.',
-    proteinTrait: 'Produces a mix of normal and altered hemoglobin; red blood cells resist malaria parasites.',
-    envA: {
-      name: 'High-Malaria Region',
-      verdict: 'Beneficial',
-      outcome: 'Carriers of one mutated copy gain strong protection against severe, life-threatening malaria.',
-      fitnessPct: 88,
-    },
-    envB: {
-      name: 'Malaria-Free Region',
-      verdict: 'Costly',
-      outcome: 'No malaria-fighting advantage, and inheriting two copies causes sickle cell disease.',
-      fitnessPct: 45,
-    },
-    secondarySource: 'WHO / Molecular Biology & Evolution Summary',
+    id: 'sickle',
+    title: 'Sickle cell trait',
+    baseline: 'Two typical copies of the gene produce adult hemoglobin without the sickle variant.',
+    dnaChange: 'In one copy of the hemoglobin gene, the coding DNA changes from GAG to GTG.',
+    proteinTrait: 'Carriers make both typical and altered hemoglobin. Two sickle copies cause sickle cell disease.',
+    settings: ['Malaria common', 'No malaria'],
+    outcomes: ['One sickle copy helps protect against severe malaria. It does not prevent every infection.', 'Without malaria, the trait provides no malaria-related advantage.'],
+    source: 'The Lancet · Sickle cell trait and malaria',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/11965279/',
   },
   {
     id: 'ccr5',
-    title: 'CCR5-delta32 Mutation',
-    organism: 'Humans',
-    dnaChange: '32-base-pair deletion inside the CCR5 immune-receptor gene.',
-    proteinTrait: 'Shortens a cell-surface doorway (receptor) on white blood cells so common HIV strains struggle to enter.',
-    envA: {
-      name: 'HIV Exposure Risk',
-      verdict: 'Beneficial',
-      outcome: 'Individuals with two copies show high resistance to common HIV-1 infection.',
-      fitnessPct: 90,
-    },
-    envB: {
-      name: 'No HIV Exposure',
-      verdict: 'Neutral',
-      outcome: 'Mostly neutral day-to-day, though it can slightly increase vulnerability to certain other viruses (e.g., West Nile).',
-      fitnessPct: 52,
-    },
-    secondarySource: 'National Library of Medicine Genetics Reference',
+    title: 'CCR5-delta32',
+    baseline: 'Functional CCR5 receptors provide an entry route for certain HIV strains.',
+    dnaChange: 'A deletion removes 32 base pairs from the CCR5 gene.',
+    proteinTrait: 'With two copies of the deletion, immune cells lack functional CCR5 receptors on their surface.',
+    settings: ['HIV exposure', 'No exposure'],
+    outcomes: ['HIV strains that use CCR5 have trouble entering these cells. Other strains can use different receptors.', 'Without exposure to these strains, blocking their entry offers no advantage here.'],
+    source: 'NCBI Bookshelf · CCR5 genotype',
+    url: 'https://www.ncbi.nlm.nih.gov/books/NBK279895/',
   },
   {
     id: 'nylon',
-    title: 'Nylon-Eating Bacteria',
-    organism: 'Paenarthrobacter ureafaciens',
-    dnaChange: 'Frameshift & point changes in plasmid genes created a new active enzyme (nylonase).',
-    proteinTrait: 'Enables bacteria to break down synthetic nylon factory byproducts as food.',
-    envA: {
-      name: 'Nylon Factory Wastewater',
-      verdict: 'Beneficial',
-      outcome: 'Bacteria thrive on an abundant human-made food source that competitors cannot digest.',
-      fitnessPct: 95,
-    },
-    envB: {
-      name: 'Natural Forest Soil',
-      verdict: 'Neutral',
-      outcome: 'No synthetic nylon is present, so the nylonase enzyme gives no special benefit.',
-      fitnessPct: 50,
-    },
-    secondarySource: 'Microbial Adaptation & Applied Biology Reports',
+    title: 'Nylon byproducts',
+    baseline: 'Without the relevant enzyme, the bacteria cannot use these byproducts as food.',
+    dnaChange: 'Genetic variation can give bacteria enzymes that act on new substances.',
+    proteinTrait: 'Some bacteria have enzymes that break down small byproducts of nylon production.',
+    settings: ['Nylon waste', 'No nylon waste'],
+    outcomes: ['These bacteria can use nylon byproducts as a food source where the byproducts accumulate.', 'Without these byproducts the enzymes offer no extra source of food.'],
+    source: 'PubMed · Bacteria and nylon byproducts',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/36838338/',
   },
-];
+] as const;
 
 /* ---------- Session 8 Four-Gene Live Organism Simulator ---------- */
-export interface GenePreset {
-  label: string;
-  dna: string; // coding strand 5'->3'
-  hint: string;
-}
-
 export interface GeneScenario {
   id: GeneCaseId;
   name: string;
-  shortName: string;
-  organFocus: string;
-  normalDna: string; // 12-base coding strand (4 codons) so base 4..6 is target codon
-  targetCodonRange: [number, number]; // 0-based inclusive indices of target codon
-  normalProteinLabel: string;
-  normalOrganismDesc: string;
-  presets: GenePreset[];
-  evaluate: (dna: string, protein: string[], impact: string) => {
-    classification: 'Normal' | 'Neutral' | 'Harmful';
-    proteinStatus: 'normal' | 'misfolded' | 'truncated' | 'altered-neutral';
-    proteinSummary: string;
-    organismSummary: string;
-    correctReasonId: string;
-  };
-  reasonOptions: { id: string; label: string }[];
+  normalDna: string;
+  presets: [string, string][];
+  normal: string;
+  altered: string;
+  reason: string;
 }
 
+// Illustrative coding fragments. Only the target triplet is editable.
 export const GENE_SCENARIOS: GeneScenario[] = [
   {
     id: 'HBB',
-    name: 'Sickle Cell (HBB)',
-    shortName: 'HBB · Blood',
-    organFocus: 'Red blood cell shape & oxygen flow',
-    normalDna: 'ATGGAGGAGAAG', // Met - Glu - Glu - Lys (target codon #2: GAG = Glu)
-    targetCodonRange: [3, 5],
-    normalProteinLabel: 'Normal Hemoglobin (Flexible Discs)',
-    normalOrganismDesc: 'Smooth, flexible disc-shaped red blood cells glide easily through blood vessels.',
+    name: 'Sickle cell anemia',
+    normalDna: 'ATGGAGGAGAAG',
     presets: [
-      { label: 'Silent swap (GAA)', dna: 'ATGGAAGAGAAG', hint: 'Changes GAG → GAA (still Glutamic acid!)' },
-      { label: 'Sickle cell (GTG)', dna: 'ATGGTGGAGAAG', hint: 'Changes GAG → GTG (Glu → Val!)' },
-      { label: 'Base deletion', dna: 'ATGGGAGAAG', hint: 'Deletes 1 base, causing a frameshift.' },
+      ['Silent', 'GAA'],
+      ['Sickle cell', 'GTG'],
+      ['Delete base', 'GG'],
     ],
-    reasonOptions: [
-      { id: 'silent', label: 'The amino acid stayed the same (silent substitution), so hemoglobin still folds normally.' },
-      { id: 'disrupted', label: 'Protein function was disrupted: altered hemoglobin makes red blood cells stiff and crescent-shaped.' },
-      { id: 'harmless-trait', label: 'The trait variation does not reduce health or survival.' },
-    ],
-    evaluate(dna, protein, impact) {
-      if (dna === 'ATGGAGGAGAAG') {
-        return {
-          classification: 'Normal',
-          proteinStatus: 'normal',
-          proteinSummary: 'Normal 3D hemoglobin folds properly and carries oxygen smoothly.',
-          organismSummary: 'Flexible round red blood cells flow cleanly without blocking vessels.',
-          correctReasonId: 'silent',
-        };
-      }
-      if (impact === 'silent') {
-        return {
-          classification: 'Neutral',
-          proteinStatus: 'normal',
-          proteinSummary: `Still builds ${protein.join(' - ')} — exact same hemoglobin shape!`,
-          organismSummary: 'Red blood cells remain flexible discs with healthy oxygen flow.',
-          correctReasonId: 'silent',
-        };
-      }
-      const isTrunc = impact === 'nonsense' || impact === 'frameshift';
-      return {
-        classification: 'Harmful',
-        proteinStatus: isTrunc ? 'truncated' : 'misfolded',
-        proteinSummary: isTrunc
-          ? 'Truncated / frameshifted hemoglobin fails to assemble properly.'
-          : `Glutamic acid changed (${protein[1] || '?'}), causing hemoglobin fibers to clump!`,
-        organismSummary: 'Red blood cells turn rigid and crescent-shaped, clogging narrow vessels and reducing oxygen flow.',
-        correctReasonId: 'disrupted',
-      };
-    },
+    normal: 'Hemoglobin carries oxygen in flexible red blood cells.',
+    altered:
+      'Hemoglobin fibers stiffen cells into crescents. Blocked flow can cause pain and fatigue.',
+    reason: 'Rigid cells obstruct blood flow.',
   },
   {
     id: 'CFTR',
-    name: 'Cystic Fibrosis (CFTR)',
-    shortName: 'CFTR · Lungs',
-    organFocus: 'Cell membrane chloride transport & mucus',
-    normalDna: 'ATGTTTGGTAAA', // Met - Phe - Gly - Lys (target codon #2: TTT = Phe)
-    targetCodonRange: [3, 5],
-    normalProteinLabel: 'Open CFTR Chloride Channel',
-    normalOrganismDesc: 'Membrane channels move chloride ions cleanly, keeping lung mucus thin and clear.',
+    name: 'Cystic fibrosis',
+    normalDna: 'ATGTTTGGTAAA',
     presets: [
-      { label: 'Silent swap (TTC)', dna: 'ATGTTCGGTAAA', hint: 'Changes TTT → TTC (still Phenylalanine!)' },
-      { label: 'Delete Phe (ΔF508)', dna: 'ATGGGTAAA', hint: 'Removes the Phe codon, misfolding the channel!' },
-      { label: 'Early stop (TAA)', dna: 'ATGTAAGGTAAA', hint: 'Creates a premature STOP codon.' },
+      ['Silent', 'TTC'],
+      ['Delete Phe', ''],
+      ['Early stop', 'TAA'],
     ],
-    reasonOptions: [
-      { id: 'silent', label: 'The amino acid stayed the same (silent mutation), leaving the CFTR channel open.' },
-      { id: 'disrupted', label: 'Protein function was disrupted: misfolded/missing CFTR blocks membrane transport and causes thick mucus.' },
-      { id: 'harmless-trait', label: 'The color variation has no effect on health or survival.' },
-    ],
-    evaluate(dna, protein, impact) {
-      if (dna === 'ATGTTTGGTAAA') {
-        return {
-          classification: 'Normal',
-          proteinStatus: 'normal',
-          proteinSummary: 'Normal CFTR channel sits in the cell membrane and transports ions smoothly.',
-          organismSummary: 'Airways stay hydrated with thin, easy-to-clear mucus.',
-          correctReasonId: 'silent',
-        };
-      }
-      if (impact === 'silent') {
-        return {
-          classification: 'Neutral',
-          proteinStatus: 'normal',
-          proteinSummary: `Still codes for ${protein.join(' - ')} — CFTR channel remains open and functional.`,
-          organismSummary: 'Chloride transport continues normally; airways stay clear.',
-          correctReasonId: 'silent',
-        };
-      }
-      return {
-        classification: 'Harmful',
-        proteinStatus: impact === 'nonsense' || impact === 'frameshift' ? 'truncated' : 'misfolded',
-        proteinSummary: 'Altered CFTR protein misfolds and cannot open properly in the cell membrane.',
-        organismSummary: 'Chloride transport stalls, causing thick, sticky mucus to clog airways and digestive ducts.',
-        correctReasonId: 'disrupted',
-      };
-    },
+    normal: 'Chloride passes through a membrane channel, keeping mucus thin.',
+    altered:
+      'Reduced chloride transport leaves thick mucus in airways and can block digestive ducts.',
+    reason: 'The channel fails to move enough chloride.',
   },
   {
     id: 'TP53',
-    name: 'Cell Cycle (TP53)',
-    shortName: 'TP53 · Cell Cycle',
-    organFocus: 'Control of cell division & DNA repair',
-    normalDna: 'ATGCAGGCTAAA', // Met - Gln - Ala - Lys (target codon #2: CAG = Gln)
-    targetCodonRange: [3, 5],
-    normalProteinLabel: 'Active p53 Tumor-Suppressor Brake',
-    normalOrganismDesc: 'Checks damaged DNA and pauses cell division until repairs finish.',
+    name: 'Cell division',
+    normalDna: 'ATGCAGGCTAAA',
     presets: [
-      { label: 'Silent swap (CAA)', dna: 'ATGCAAGCTAAA', hint: 'Changes CAG → CAA (still Glutamine!)' },
-      { label: 'Early stop (TAG)', dna: 'ATGTAGGCTAAA', hint: 'Changes CAG → TAG (early STOP breaks p53!)' },
-      { label: 'Missense (CCG)', dna: 'ATGCCGGCTAAA', hint: 'Changes Gln → Pro, disabling DNA-binding domain.' },
+      ['Silent', 'CAA'],
+      ['Early stop', 'TAG'],
+      ['Swap base', 'CCG'],
     ],
-    reasonOptions: [
-      { id: 'silent', label: 'The amino acid stayed the same (silent mutation), so p53 still guards cell division.' },
-      { id: 'disrupted', label: 'Cell-cycle control was disrupted: broken p53 lets damaged cells divide uncontrollably into tumors.' },
-      { id: 'harmless-trait', label: 'It only changes harmless surface appearance with zero health impact.' },
-    ],
-    evaluate(dna, protein, impact) {
-      if (dna === 'ATGCAGGCTAAA') {
-        return {
-          classification: 'Normal',
-          proteinStatus: 'normal',
-          proteinSummary: 'Functional p53 protein patrols the nucleus and triggers DNA repair.',
-          organismSummary: 'Cells divide in a tidy, regulated monolayer with zero uncontrolled growth.',
-          correctReasonId: 'silent',
-        };
-      }
-      if (impact === 'silent') {
-        return {
-          classification: 'Neutral',
-          proteinStatus: 'normal',
-          proteinSummary: `Still builds ${protein.join(' - ')} — p53 checkpoint remains fully intact.`,
-          organismSummary: 'Cell division stays carefully regulated and safe.',
-          correctReasonId: 'silent',
-        };
-      }
-      return {
-        classification: 'Harmful',
-        proteinStatus: impact === 'nonsense' || impact === 'frameshift' ? 'truncated' : 'misfolded',
-        proteinSummary: 'Loss-of-function p53 protein can no longer pause division when DNA is damaged.',
-        organismSummary: 'Damaged cells divide unchecked, piling into an irregular tumor mass.',
-        correctReasonId: 'disrupted',
-      };
-    },
+    normal: 'The p53 protein can pause cell division while damaged DNA is repaired.',
+    altered: 'The checkpoint fails. Damaged cells can keep dividing and may form a tumor.',
+    reason: 'Damaged cells divide without a working checkpoint.',
   },
   {
     id: 'MC1R',
-    name: 'Coat Color (MC1R)',
-    shortName: 'MC1R · Coat',
-    organFocus: 'Fur pigment variation in a grassland habitat',
-    normalDna: 'ATGGGTCCTAAA', // Met - Gly - Pro - Lys (target codon #2: GGT = Gly)
-    targetCodonRange: [3, 5],
-    normalProteinLabel: 'MC1R Pigment Receptor (Warm Tan Coat)',
-    normalOrganismDesc: 'Healthy grassland mammal with standard tan coat pigment.',
+    name: 'Grassland coat color',
+    normalDna: 'ATGGGTCCTAAA',
     presets: [
-      { label: 'Silent swap (GGC)', dna: 'ATGGGCCCTAAA', hint: 'Changes GGT → GGC (still Glycine — identical coat!)' },
-      { label: 'Warm sandy coat (AGT)', dna: 'ATGAGTCCTAAA', hint: 'Alters pigment shade slightly — healthy & neutral in grassland!' },
-      { label: 'Early stop (TGA)', dna: 'ATGTGACCTAAA', hint: 'Pale cream coat — still healthy unless predators shift.' },
+      ['Silent', 'GGC'],
+      ['Sandy coat', 'AGT'],
+      ['Early stop', 'TGA'],
     ],
-    reasonOptions: [
-      { id: 'silent', label: 'The amino acid stayed the same (silent mutation), so the pigment protein did not change.' },
-      { id: 'disrupted', label: 'Essential cell survival protein broke and caused severe organ disease.' },
-      { id: 'harmless-trait', label: 'The everyday coat-color variation does not reduce health or survival in this grassland habitat.' },
-    ],
-    evaluate(dna, protein, impact) {
-      if (dna === 'ATGGGTCCTAAA') {
-        return {
-          classification: 'Normal',
-          proteinStatus: 'normal',
-          proteinSummary: 'Normal MC1R receptor produces standard warm tan fur pigment.',
-          organismSummary: 'Healthy animal thriving in the grassland habitat.',
-          correctReasonId: 'silent',
-        };
-      }
-      if (impact === 'silent') {
-        return {
-          classification: 'Neutral',
-          proteinStatus: 'normal',
-          proteinSummary: `Still builds ${protein.join(' - ')} — exact same pigment receptor.`,
-          organismSummary: 'No change in coat color or survival — completely neutral.',
-          correctReasonId: 'silent',
-        };
-      }
-      return {
-        classification: 'Neutral',
-        proteinStatus: 'altered-neutral',
-        proteinSummary: 'Slightly shifts melanin pigment tone without harming organ health or cell function.',
-        organismSummary: 'Animal shows a harmless golden-sand coat variation and stays equally healthy in the grassland (like free vs. attached earlobes in humans).',
-        correctReasonId: 'harmless-trait',
-      };
-    },
+    normal: 'Pigment gives this animal a brown coat in the grassland.',
+    altered: 'Both coat shades give equal chances of survival and reproduction in this grassland.',
+    reason: 'Both coat colors work equally well in this habitat.',
   },
 ];

@@ -1,0 +1,519 @@
+.mutations .org-sheet {
+  gap: 12px;
+}
+.mutations > .lesson-panel {
+  width: 100%;
+  max-width: 650px;
+}
+.mutations .lesson-heading span {
+  margin-left: auto;
+}
+.mutations .lesson-choices button {
+  overflow-wrap: anywhere;
+}
+.mut-word mark {
+  background: #fff;
+  border-radius: var(--radius-control);
+  padding-inline: 2px;
+  color: #14213f;
+}
+.mutations .lesson-panel .lesson-audio {
+  flex-wrap: wrap;
+}
+.mutations .mut-board {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mutations .lesson-heading h2 {
+  font-size: clamp(17px, 4.9vw, 21px);
+}
+.mut-sentence,
+.mut-board,
+.mut-word {
+  color: white;
+  background: #14213f;
+  border-radius: var(--radius-panel);
+  padding: 18px;
+  display: grid;
+  gap: 10px;
+}
+.mut-sentence {
+  display: block;
+  font-size: clamp(19px, 5vw, 24px);
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  padding: clamp(16px, 5vw, 30px);
+  text-wrap: pretty;
+}
+.mut-sentence strong {
+  color: #ffdb70;
+}
+.mut-review button:last-child {
+  grid-column: 1/-1;
+}
+.mutations .org-sheet .lesson-choices button {
+  justify-content: center;
+  text-align: center;
+}
+.mutations :is(button, summary, input, textarea):focus-visible {
+  outline: 3px solid #7856dc;
+  outline-offset: 3px;
+}
+.mutations .mut-board button:focus-visible {
+  outline-color: #ffda64;
+}
+.mutations textarea[aria-invalid='true'] {
+  border-color: #b12154;
+  background: #fff4f6;
+  outline-color: #b12154;
+}
+.mutations .mut-steps {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr 1fr;
+  gap: 5px;
+  font-size: clamp(11px, 3vw, 13px);
+  font-weight: 700;
+  text-align: center;
+}
+.mut-steps li {
+  border-bottom: 3px solid #e8e4f4;
+  color: #655d7d;
+  padding: 5px 1px;
+}
+.mut-steps li[data-ready='true'] {
+  border-color: #51b291;
+  color: #146447;
+}
+.mut-steps li[aria-current] {
+  border-color: #5b3bb7;
+  color: #5231ac;
+}
+.mut-reference p {
+  padding: 0 4px 6px;
+}
+.mut-board .mut-sequence b[data-base=''],
+.mut-concepts b[data-base=''] {
+  background: transparent;
+  border: 2px dashed #9eacd2;
+}
+.mut-insert .mut-sequence,
+.mut-insert .mut-gaps {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 0;
+  width: 100%;
+  max-width: 448px;
+  margin: auto;
+}
+.mut-insert .mut-sequence b,
+.mutations .mut-insert .mut-gaps button {
+  grid-column: span 2;
+  margin-inline: 3px;
+  max-width: none;
+}
+.mut-insert .mut-sequence b:first-child {
+  grid-column: 2 / span 2;
+}
+.mutations .mut-insert .mut-gaps button {
+  gap: 2px;
+  min-height: 42px;
+}
+.mut-word {
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: 16px 8px;
+  font-size: clamp(18px, 5vw, 26px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.mut-word > div {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.mut-word > div:first-child {
+  color: #ffde79;
+}
+.mut-word > div:last-child {
+  color: #93e9cf;
+}
+.mut-word > div > svg {
+  width: 48px;
+  height: 48px;
+  stroke-width: 1.7;
+}
+.mut-word > svg {
+  color: #b3c7ec;
+}
+.mut-cells > svg {
+  grid-column: 1/-1;
+  width: 100%;
+  max-width: 325px;
+}
+.mut-board {
+  font-size: 13px;
+  font-weight: 650;
+  padding: 14px;
+}
+.mut-sequence,
+.mut-keys,
+.mut-cells > .mut-sequence {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.mut-sequence b,
+.mutations .mut-keys button {
+  display: grid;
+  place-content: center;
+  flex: 1;
+  min-width: 0;
+  max-width: 62px;
+  min-height: 38px;
+  border-radius: var(--radius-control);
+  background: var(--tile-bg, #344465);
+  color: var(--tile-ink, white);
+  line-height: 1.2;
+  font-size: 18px;
+  font-weight: 800;
+}
+.mutations .mut-keys button {
+  min-height: 46px;
+  box-shadow: 0 1px 2px #241c470a;
+}
+.mut-keys small {
+  font-size: 11px;
+  font-weight: 650;
+}
+.mutations .mut-keys button[aria-pressed='true'],
+.mut-sequence b[data-active='true'] {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.mutations .mut-keys button[aria-pressed='true']:not([data-base]) {
+  background: #ffdb70;
+  color: #241c47;
+}
+.mutations [data-base='A'] {
+  --tile-bg: #87d6ff;
+  --tile-ink: #112e56;
+}
+.mutations [data-base='T'] {
+  --tile-bg: #ffabc8;
+  --tile-ink: #581938;
+}
+.mutations [data-base='G'] {
+  --tile-bg: #8de5c5;
+  --tile-ink: #153e36;
+}
+.mutations [data-base='C'] {
+  --tile-bg: #ffdc78;
+  --tile-ink: #4b3210;
+}
+.mutations .mut-cells .mut-sequence {
+  width: 100%;
+  padding: 4px 8px;
+}
+.mut-concepts,
+.mut-starters {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mut-concepts button,
+.mut-secondary,
+.mut-starters button {
+  border: 1px solid #d1cae9;
+  border-radius: var(--radius-control);
+  background: #faf9ff;
+  color: #423672;
+  font-size: 14px;
+  font-weight: 750;
+  box-shadow: 0 1px 2px #241c470a;
+}
+.mut-concepts button {
+  padding: 12px 9px;
+  display: grid;
+  gap: 8px;
+  position: relative;
+  --symbol-ink: #5e43b3;
+  --symbol-bg: #e9e2ff;
+  background: white;
+}
+.mut-concepts button:nth-child(2) {
+  --symbol-ink: #1f5f9a;
+  --symbol-bg: #dceeff;
+}
+.mut-concepts button:nth-child(3) {
+  --symbol-ink: #137052;
+  --symbol-bg: #d7f7e9;
+}
+.mut-concepts button:nth-child(4) {
+  --symbol-ink: #a6295f;
+  --symbol-bg: #ffe3ee;
+}
+.mut-symbol svg:first-child {
+  background: var(--symbol-bg);
+  color: var(--symbol-ink);
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: var(--radius-control);
+}
+.mut-symbol svg + svg {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  color: #187254;
+}
+.mut-concepts b[data-base=''] {
+  border-color: #bd5582;
+  background: #fff3f7;
+}
+.mut-concepts button[data-seen='true'] {
+  border-color: #96cfba;
+}
+.mut-concepts button > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.mut-concepts .mut-sequence {
+  gap: 3px;
+}
+.mut-concepts .mut-sequence b {
+  max-width: 27px;
+  min-height: 30px;
+  font-size: 13px;
+  border-radius: var(--radius-control);
+}
+.mut-concepts .mut-sequence b[data-active='true'] {
+  outline: 2px solid #5d40af;
+  outline-offset: 0;
+}
+.mut-concepts small {
+  font-size: 12px;
+  font-weight: 550;
+}
+.mut-concepts button[aria-pressed='true'],
+.mut-starters button[aria-pressed='true'] {
+  border-color: #7146d2;
+  box-shadow: inset 0 0 0 1px #7146d2;
+  background: #f1ebff;
+}
+.mut-starters {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.mut-starters button {
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+}
+.mutations label {
+  font-size: 14px;
+  font-weight: 700;
+}
+.mutations textarea {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 450;
+  padding: 10px;
+  border: 1px solid #b9b1da;
+  border-radius: var(--radius-control);
+  margin-top: 5px;
+}
+.anatomy.mutations textarea.sequence-input {
+  min-height: 46px;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+.mutations .sequence-input::placeholder {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.mutations textarea::placeholder {
+  color: #746b8c;
+}
+.mut-table {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  table-layout: fixed;
+}
+.mut-table th,
+.mut-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #dfdbef;
+}
+.mut-table th:first-child {
+  width: 37%;
+}
+.mut-table thead {
+  background: #f1effb;
+  color: #57458f;
+}
+.mut-table th button {
+  display: flex;
+  align-items: center;
+  color: #5537ae;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.mut-table small {
+  display: block;
+  font-size: 12px;
+}
+.mut-table b {
+  letter-spacing: 0.045em;
+  white-space: nowrap;
+}
+.mut-table mark {
+  background: #ffdf83;
+  color: #372947;
+  border-radius: var(--radius-control);
+  padding-inline: 1px;
+}
+.mut-table th button {
+  width: 100%;
+}
+@media (hover: hover) {
+  .mutations :is(.mut-concepts, .mut-starters, .lesson-choices) button:not(:disabled):hover,
+  .mut-secondary:hover {
+    border-color: #7957d1;
+    background: #f1edff;
+  }
+  .mut-table button:hover {
+    text-decoration: underline;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mutations :is(.mut-concepts, .mut-starters, .lesson-choices) button {
+    transition:
+      background-color 140ms,
+      border-color 140ms,
+      box-shadow 140ms;
+  }
+}
+@media (max-width: 639px) {
+  .mutations .org-sheet.mut-scientist {
+    gap: 7px;
+  }
+  .mut-cells {
+    padding-block: 8px;
+    gap: 4px;
+  }
+  .mutations .org-sheet {
+    gap: 10px;
+  }
+  .mut-table,
+  .mut-table small {
+    font-size: clamp(11px, 3.1vw, 13px);
+  }
+  .mut-concepts button {
+    font-size: 13px;
+    padding: 12px 7px;
+  }
+  .mut-board {
+    padding: 12px;
+  }
+  .mutations .mut-keys button {
+    min-height: 43px;
+  }
+  .mutations .mut-secondary {
+    min-height: 35px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 639px) and (max-height: 680px) {
+  .mutations .mut-steps {
+    display: none;
+  }
+  .mutations > .lesson-panel {
+    padding: 9px;
+    gap: 6px;
+  }
+  .mutations .org-sheet .lesson-choices.single {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .mutations .org-sheet .lesson-choices.single button {
+    font-size: clamp(11px, 3.5vw, 13px);
+    padding-inline: 2px;
+  }
+  .mutations .mut-concepts .mut-symbol {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  .mut-symbol svg:first-child {
+    display: none;
+  }
+  .mut-symbol svg + svg {
+    top: 4px;
+    right: 3px;
+    width: 13px;
+  }
+  .mut-sentence {
+    padding: 9px 12px;
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .mutations .mut-review {
+    gap: 5px;
+  }
+  .anatomy.mutations,
+  .mutations .org-sheet {
+    gap: 6px;
+  }
+  .mutations .org-sheet {
+    padding: 9px;
+  }
+  .mutations .org-progress button {
+    min-height: 32px;
+    padding-block: 3px;
+  }
+  .mutations .org-progress button > :is(svg, b) {
+    display: none;
+  }
+  .mutations .lesson-caption {
+    padding: 6px 9px;
+    gap: 4px;
+  }
+  .mutations .lesson-caption p {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .mutations .lesson-choices button {
+    min-height: 36px;
+  }
+  .mut-board {
+    gap: 6px;
+    padding: 10px;
+  }
+  .mut-sequence b {
+    min-height: 32px;
+  }
+  .mut-word {
+    padding: 8px;
+  }
+  .mut-concepts button {
+    padding: 6px;
+    gap: 4px;
+  }
+  .mut-symbol svg:first-child {
+    width: 23px;
+    height: 23px;
+    padding: 3px;
+  }
+  .mut-word > div > svg {
+    width: 34px;
+    height: 34px;
+  }
+}

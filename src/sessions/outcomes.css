@@ -1,0 +1,401 @@
+.outcomes .lesson-panel {
+  width: 100%;
+  max-width: 650px;
+  margin: auto;
+  gap: 10px;
+}
+.outcomes h1 {
+  font-size: 20px;
+}
+.outcomes .lesson-heading h2 {
+  font-size: 18px;
+}
+.outcomes .lesson-next:disabled {
+  background: #eae5f5;
+  color: #706581;
+}
+.o-row,
+.o-compare {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.o-list {
+  display: grid;
+  gap: 8px;
+}
+.outcomes :is(.o-list, .o-row) button,
+.outcomes .o-link,
+.o-award {
+  border-radius: var(--radius-control);
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #f9f8ff;
+  color: #452c96;
+  border: 1px solid #d4c9fb;
+  box-shadow: 0 1px 2px #241c470a;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 750;
+  padding: 5px;
+}
+.outcomes .o-list button {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 650;
+  gap: 10px;
+  padding: 12px;
+}
+.o-list b {
+  background: white;
+  color: #5036a7;
+  border-radius: var(--radius-control);
+  min-width: 26px;
+  text-align: center;
+  padding: 5px;
+}
+.outcomes :is(.o-list, .o-row) button[aria-pressed='true'] {
+  background: #5536b6;
+  color: white;
+  border-color: #5536b6;
+}
+.outcomes .o-list button[data-result='yes'],
+.o-award {
+  background: #dcfaf1;
+  color: #075e4b;
+  border-color: #72d8b8;
+}
+.outcomes .o-list button[data-result='no'] {
+  background: #fff0f3;
+  color: #a11749;
+  border-color: #f2a2bd;
+}
+.o-row button:disabled:not([aria-pressed='true']) {
+  opacity: 0.55;
+}
+.outcomes .tools button,
+.outcomes .o-link {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  min-height: 34px;
+}
+.o-banner,
+.o-mystery,
+.o-model {
+  background: #142344;
+  color: white;
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+.o-banner,
+.o-mystery {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 23px 18px;
+  min-height: 132px;
+  background: radial-gradient(ellipse at 50% -40%, #514796, #152143 85%);
+  font-weight: 650;
+  line-height: 1.45;
+}
+.o-banner svg,
+.o-clock {
+  color: #ffdb72;
+}
+.o-banner strong {
+  font-size: 18px;
+}
+.o-clock {
+  border-radius: 50%;
+  padding: 6px;
+}
+.o-clock strong {
+  background: #19264d;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 102px;
+  height: 102px;
+  font-size: 42px;
+  font-variant-numeric: tabular-nums;
+}
+.outcomes .o-mystery h2 {
+  color: white;
+}
+.o-bars {
+  display: flex;
+  gap: 5px;
+}
+.o-bars i {
+  height: 5px;
+  background: #596580;
+  width: 32px;
+  border-radius: var(--radius-control);
+}
+.o-bars i[data-active='true'] {
+  background: #76e7ce;
+}
+.o-title,
+.o-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 9px 12px;
+  gap: 3px;
+}
+.o-title span {
+  font-size: 12px;
+  color: #7ff6db;
+  font-weight: 700;
+}
+.o-line {
+  display: grid;
+  grid-template-columns: 1fr 0.85fr 1.8fr 0.85fr 0.85fr;
+  font-size: 13px;
+  min-height: 26px;
+  padding: 2px 9px;
+  text-align: center;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.o-line b {
+  text-align: left;
+  font-size: 12px;
+  color: #d6dfff;
+}
+.o-line span {
+  border-radius: var(--radius-control);
+  padding: 2px;
+}
+.o-line .o-changed {
+  background: #284966;
+  color: #7dfce7;
+}
+.o-target {
+  display: flex;
+  gap: 3px;
+}
+.outcomes .o-target button {
+  background: #ffda6a;
+  color: #241c47;
+  min-width: 0;
+  flex: 1;
+  border-radius: var(--radius-control);
+  min-height: 34px;
+  font-size: 15px;
+}
+.outcomes .o-target button[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 0 0 2px #64f6db;
+}
+.o-scene {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+.outcomes .o-lab {
+  gap: 7px;
+}
+.outcomes .o-lab .lesson-caption {
+  padding: 10px;
+  gap: 7px;
+}
+.outcomes .o-lab .lesson-caption p {
+  font-size: 13px;
+}
+.outcomes label,
+.outcomes summary,
+.outcomes details a {
+  font-size: 14px;
+  font-weight: 750;
+}
+.outcomes summary,
+.outcomes details a {
+  color: #5333ac;
+  cursor: pointer;
+}
+.outcomes details p,
+.outcomes details ol {
+  margin: 10px 0;
+}
+.outcomes textarea {
+  font-weight: 450;
+  display: block;
+  margin-top: 7px;
+  padding: 10px;
+  width: 100%;
+  border: 1px solid #a89cd9;
+  border-radius: var(--radius-control);
+  font-size: 16px;
+}
+.outcomes :focus-visible {
+  outline: 3px solid #8065ff;
+  outline-offset: 2px;
+}
+.o-compare div {
+  border-radius: var(--radius-control);
+  background: #ffedf1;
+  padding: 12px;
+  font-size: 14px;
+}
+.o-compare div + div {
+  background: #dcfaf1;
+}
+.o-compare strong {
+  display: block;
+  margin-bottom: 5px;
+}
+@media (max-width: 500px) {
+  .outcomes .o-lab .o-title {
+    padding: 6px 10px;
+  }
+  .outcomes .o-lab .o-line {
+    padding-block: 1px;
+    min-height: 24px;
+  }
+  .outcomes .o-lab .lesson-caption {
+    padding: 8px 10px;
+  }
+  .outcomes .o-lab .tools button {
+    min-height: 30px;
+  }
+  .outcomes .lesson-panel {
+    padding: 12px;
+  }
+  .outcomes .o-row button {
+    font-size: 12px;
+    min-height: 36px;
+    padding: 4px;
+  }
+  .outcomes .tools button {
+    min-height: 30px;
+  }
+}
+@media (max-width: 360px) {
+  .outcomes .lesson-panel {
+    padding: 9px;
+  }
+  .o-line {
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+  .o-line b,
+  .outcomes .o-row button {
+    font-size: 11px;
+  }
+  .o-title {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .o-title span {
+    font-size: 10px;
+  }
+  .o-row {
+    gap: 4px;
+  }
+  .outcomes .o-row button {
+    gap: 2px;
+  }
+}
+@media (hover: hover) {
+  .outcomes :is(.o-row, .o-list) button:enabled:hover {
+    border-color: #6942da;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .o-banner,
+  .o-clock,
+  .o-award,
+  .o-changed,
+  .o-grow,
+  .o-mucus {
+    animation: outcome-in 0.28s cubic-bezier(0.23, 1, 0.32, 1) both;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+  .o-line + .o-line .o-changed {
+    animation-delay: 100ms;
+  }
+  .o-flow {
+    animation: outcome-flow 2.9s ease-in-out 1 alternate both;
+  }
+  .o-jam {
+    animation: outcome-stop 0.75s ease-out both;
+  }
+  .o-ion {
+    animation: outcome-ion 1.5s linear 3;
+  }
+  .o-mucus {
+    transform-origin: top;
+    animation-delay: 0.2s;
+  }
+  .outcomes button {
+    transition:
+      transform 0.15s ease-out,
+      background-color 0.15s ease-out;
+  }
+  @keyframes outcome-in {
+    from {
+      opacity: 0;
+      transform: translateY(5px) scale(0.92);
+    }
+  }
+  @keyframes outcome-flow {
+    from {
+      transform: translateX(-34px);
+    }
+    to {
+      transform: translateX(20px);
+    }
+  }
+  @keyframes outcome-stop {
+    from {
+      transform: translateX(-14px);
+    }
+    75% {
+      transform: translateX(2px);
+    }
+  }
+  @keyframes outcome-ion {
+    to {
+      transform: translateY(-34px);
+    }
+  }
+}
+.o-protein {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #20355a;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.o-protein + .o-scene {
+  margin-top: 0;
+}
+.outcomes .o-lab .o-list button {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .o-protein path {
+    stroke-dasharray: 1;
+    animation: draw-protein 0.42s ease-out 0.17s both;
+  }
+  @keyframes draw-protein {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+}

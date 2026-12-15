@@ -1,778 +1,541 @@
-import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  ClipboardCheck,
-  RotateCcw,
-  Sparkles,
-  Volume2,
-} from 'lucide-react';
-import { QuizPanel, SessionStepper } from '../components/SharedUI';
-import { DNA_BASE_INFO, type DnaBase } from '../lib/genetics';
-import {
-  playCelebrationSfx,
-  playErrorSfx,
-  playSuccessSfx,
-  playTapSfx,
-  speakText,
-  stopSpeaking,
-} from '../lib/audio';
+import { GrowingTextarea } from '../components/GrowingTextarea';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRight, CheckCircle2, LockKeyhole, RotateCcw } from 'lucide-react';
+import { LessonVoice, LessonTitle, VoiceSwitch } from '../components/LessonVoice';
+import { GrowthPicture, ReplicationDiagram, sites } from '../components/ReplicationDiagram';
+import { useGuidedCheck } from '../components/GuidedCheck';
+import { useLessonVoice } from '../hooks/useLessonVoice';
+import { playErrorSfx, playSuccessSfx } from '../lib/audio';
+import { shuffled } from '../lib/shuffle';
 import type { SessionComponentProps } from './types';
+import './anatomy.css';
+import './organization.css';
+import './replication.css';
 
-type EnzymeId = 'topo' | 'helicase' | 'primase' | 'polymerase' | 'ligase';
-type PollChoice = 'Agree' | 'Disagree' | 'Unsure';
-
-interface EnzymeDef {
-  id: EnzymeId;
-  name: string;
-  stage: 'Unzip' | 'Build' | 'Seal';
-  order: number;
-  color: string;
-  role: string;
-  spotX: number;
-  spotY: number;
-}
-
-const ENZYMES: EnzymeDef[] = [
-  {
-    id: 'topo',
-    name: 'Topoisomerase',
-    stage: 'Unzip',
-    order: 1,
-    color: '#2FA8FF',
-    role: 'Relieves twisting tension ahead of the replication fork so the double helix does not tangle.',
-    spotX: 82,
-    spotY: 130,
-  },
-  {
-    id: 'helicase',
-    name: 'Helicase',
-    stage: 'Unzip',
-    order: 2,
-    color: '#0D9488',
-    role: 'Unwinds the double helix and breaks hydrogen bonds between A=T and C≡G to open the Y-fork.',
-    spotX: 196,
-    spotY: 130,
-  },
-  {
-    id: 'primase',
-    name: 'Primase',
-    stage: 'Build',
-    order: 3,
-    color: '#FF8A2B',
-    role: 'Lays down short RNA primers to mark exact starting points on both template strands.',
-    spotX: 306,
-    spotY: 74,
-  },
-  {
-    id: 'polymerase',
-    name: 'DNA Polymerase',
-    stage: 'Build',
-    order: 4,
-    color: '#7C5CFF',
-    role: 'Adds complementary DNA bases 5′→3′ — continuously on the Leading strand and in Okazaki fragments on the Lagging strand.',
-    spotX: 392,
-    spotY: 186,
-  },
-  {
-    id: 'ligase',
-    name: 'DNA Ligase',
-    stage: 'Seal',
-    order: 5,
-    color: '#FF4FA3',
-    role: 'Glues Okazaki fragments together into a smooth, sealed backbone — completing two semi-conservative DNA molecules!',
-    spotX: 486,
-    spotY: 186,
-  },
+const claim = 'Every change in DNA changes an organism’s trait.';
+const growth =
+  'A body is growing and making new cells. How can the new cells keep the same genetic instructions that help determine traits?';
+const predictionAnswer =
+  'DNA is copied before the cell divides. Each new cell receives a copy of the genetic instructions.';
+const result =
+  'Two identical DNA molecules. Each keeps one original strand and one new strand. This is called semi-conservative replication.';
+const importance =
+  'Accurate copies give new cells instructions for growth and repair. Errors can affect traits, but some have no visible effect.';
+const enzymes = [
+  ['Topoisomerase', 'Topoisomerase relieves twisting ahead of the fork so DNA does not tangle.'],
+  ['Helicase', 'Helicase unwinds the helix and separates the two strands at the replication fork.'],
+  ['Primase', 'Primase lays down short RNA primers. These give DNA polymerase a starting point.'],
+  [
+    'DNA polymerase',
+    'DNA polymerase adds matching nucleotides to the 3′ end. Both new strands grow from 5′ to 3′.',
+  ],
+  [
+    'DNA ligase',
+    'Enzymes replace RNA primers with DNA. Proofreading checks for errors. DNA ligase joins the fragments.',
+  ],
+];
+const prompts = [
+  ['What does helicase do?', 'It unwinds the double helix and separates the DNA strands.'],
+  [
+    'Why is one new strand made in fragments?',
+    'The templates run in opposite directions. DNA polymerase builds only from 5′ to 3′, so the lagging strand grows in short Okazaki fragments.',
+  ],
+  ['What does ligase do?', 'DNA ligase joins the Okazaki fragments into one continuous strand.'],
+  ['What is the result of replication?', result],
+];
+const rubric = [
+  [
+    'Replication process',
+    'Show DNA unzipping and new strands forming.',
+    'One step is missing or unclear.',
+    'Few recognizable steps.',
+  ],
+  [
+    'Parts and labels',
+    'Label original and new strands, base pairs and key enzymes or fragments.',
+    'Some missing or incorrect labels.',
+    'Few correct labels.',
+  ],
+  [
+    'Scientific accuracy',
+    'Show A–T and C–G pairs and two molecules, each with one old and one new strand.',
+    'One minor copying or pairing error.',
+    'Major scientific errors.',
+  ],
+  [
+    'Uses and importance',
+    'Explain how copying instructions supports growth and repair.',
+    'One use with limited explanation.',
+    'No relevant use explained.',
+  ],
+  [
+    'Clarity and effort',
+    'Make the drawing neat, clear and complete.',
+    'Mostly understandable.',
+    'Difficult to read or incomplete.',
+  ],
 ];
 
-const LEADING_TEMPLATE: DnaBase[] = ['A', 'T', 'G', 'C', 'C', 'A'];
-const LAGGING_TEMPLATE: DnaBase[] = ['T', 'A', 'C', 'G', 'G', 'T'];
-const BASE_CHOICES: DnaBase[] = ['A', 'T', 'C', 'G'];
-
-export const Session4Replication: React.FC<SessionComponentProps> = ({
-  session,
-  teacherUnlocked,
-  narrationOn,
-  onCheer,
-  onAddLabEntry,
-  onSessionComplete,
-  onBackToHub,
-}) => {
-  // Stage 1: Contributors Poll Hook | Stage 2: High-Detail Replication Fork | Stage 3: Build 5'->3' Strands | Stage 4: 6-Item PDF Quiz | Stage 5: Done + Poll Revisit
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
-  const [maxStep, setMaxStep] = useState(1);
-
-  // Stage 1 Hook (PDF Activity 1 & Activity 2)
-  const [initialPoll, setInitialPoll] = useState<PollChoice | null>(null);
-  const [growthAnswered, setGrowthAnswered] = useState<boolean>(false);
-  const [growthFeedback, setGrowthFeedback] = useState<string>('');
-  const [revisitPoll, setRevisitPoll] = useState<PollChoice | null>(null);
-
-  // Stage 2 Fork Lab state
-  const [docked, setDocked] = useState<EnzymeId[]>([]);
-  const [selectedEnzyme, setSelectedEnzyme] = useState<EnzymeId | null>(null);
-  const [forkMsg, setForkMsg] = useState<{ ok: boolean; text: string }>({
-    ok: true,
-    text: 'Select an enzyme from the dock below, then tap its glowing target spot on the DNA fork (Start with #1 Topoisomerase).',
-  });
-
-  // Stage 3 DNA Polymerase Builder state (Leading + Lagging Okazaki)
-  const [strandMode, setStrandMode] = useState<'leading' | 'lagging'>('leading');
-  const [builtLeading, setBuiltLeading] = useState<DnaBase[]>([]);
-  const [builtLagging, setBuiltLagging] = useState<DnaBase[]>([]);
-  const [buildMsg, setBuildMsg] = useState('Tap the matching complementary base (A↔T, C↔G) in the 5′ → 3′ direction!');
-
-  const allDocked = docked.length >= ENZYMES.length;
-  const activeTemplate = strandMode === 'leading' ? LEADING_TEMPLATE : LAGGING_TEMPLATE;
-  const activeBuilt = strandMode === 'leading' ? builtLeading : builtLagging;
-  const leadingComplete = builtLeading.length >= LEADING_TEMPLATE.length;
-  const laggingComplete = builtLagging.length >= LAGGING_TEMPLATE.length;
-  const builderReady = leadingComplete || laggingComplete;
-  const currentStage = docked.length < 2 ? 'Unzip' : docked.length < 4 ? 'Build' : 'Seal';
-
-  const handleSpotClick = (target: EnzymeDef) => {
-    if (docked.includes(target.id)) return;
-    const expectedOrder = docked.length + 1;
-
-    if (!selectedEnzyme) {
-      playErrorSfx();
-      setForkMsg({ ok: false, text: 'Tap an enzyme button in the Enzyme Dock first, then tap its glowing ring on the fork.' });
-      return;
-    }
-
-    const chosen = ENZYMES.find((e) => e.id === selectedEnzyme)!;
-    if (chosen.id !== target.id) {
-      playErrorSfx();
-      setForkMsg({ ok: false, text: `${chosen.name} works at a different spot on the fork. Try its matching target ring!` });
-      return;
-    }
-
-    if (chosen.order !== expectedOrder) {
-      playErrorSfx();
-      const needed = ENZYMES[expectedOrder - 1];
-      setForkMsg({ ok: false, text: `Sequence matters! Step #${expectedOrder} (${needed.name}) must act before ${chosen.name}.` });
-      return;
-    }
-
-    playSuccessSfx();
-    const next = [...docked, chosen.id];
-    setDocked(next);
-    setSelectedEnzyme(null);
-    setForkMsg({ ok: true, text: `${chosen.name} docked! ${chosen.role}` });
-    onCheer(`${chosen.stage}: ${chosen.name}!`);
-    if (narrationOn) speakText(`${chosen.name}. ${chosen.role}`);
-  };
-
-  const addBase = (choice: DnaBase) => {
-    const idx = activeBuilt.length;
-    if (idx >= activeTemplate.length) return;
-    const needed = DNA_BASE_INFO[activeTemplate[idx]].pair;
-    if (choice === needed) {
-      playSuccessSfx();
-      const next = [...activeBuilt, choice];
-      if (strandMode === 'leading') setBuiltLeading(next);
-      else setBuiltLagging(next);
-
-      if (next.length === activeTemplate.length) {
-        setBuildMsg(
-          strandMode === 'leading'
-            ? 'Leading strand synthesized continuously 5′→3′! Try switching to the Lagging strand (Okazaki fragments) too!'
-            : 'Okazaki fragments synthesized 5′→3′ and sealed by Ligase! Both daughter helices are semi-conservative.',
-        );
-        onCheer(strandMode === 'leading' ? 'Leading Strand Complete!' : 'Okazaki Fragments Complete!');
-      } else {
-        setBuildMsg(`Snapped ${activeTemplate[idx]}–${choice} (${DNA_BASE_INFO[choice].hBonds} H-bonds)! Match #${next.length + 1}: ${activeTemplate[next.length]}.`);
-      }
-    } else {
-      playErrorSfx();
-      setBuildMsg(`Oops! Template base ${activeTemplate[idx]} pairs with ${needed}, not ${choice}.`);
-    }
-  };
-
-  const goStep = (s: 1 | 2 | 3 | 4) => {
-    stopSpeaking();
-    setStep(s);
-    if (s > maxStep) setMaxStep(s);
-  };
-
+function Assignment() {
   return (
-    <div className="space-y-4">
-      <SessionStepper
-        labels={session.stepLabels}
-        currentStep={step}
-        maxReachedStep={maxStep}
-        teacherUnlocked={teacherUnlocked}
-        onSelectStep={goStep}
-      />
-
-      {/* STAGE 1: PDF ACTIVITY 1 ("DNA'S CONTRIBUTORS" POLL) + ACTIVITY 2 GROWTH PREDICTION */}
-      {step === 1 && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-6 wb-card rounded-3xl p-4 sm:p-5 space-y-3.5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-xs font-extrabold text-[#0F8F55]">Activity 1 · Opening Claim Poll</p>
-                <h2 className="text-lg font-extrabold text-[#241C47]">DNA&apos;s Contributors</h2>
-              </div>
-              <ClipboardCheck className="w-6 h-6 text-[#0F8F55] shrink-0" />
-            </div>
-            <p className="text-sm font-bold text-[#241C47] bg-[#ECFDF5] border-2 border-[#241C47] rounded-2xl p-3.5">
-              &ldquo;Every change in DNA changes an organism&apos;s trait.&rdquo;
-            </p>
-            <p className="text-xs text-[#58507A]">
-              Cast your initial vote! We will revisit your answer at the end of the replication lab.
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {(['Agree', 'Disagree', 'Unsure'] as PollChoice[]).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setInitialPoll(opt);
-                    onCheer(`Voted ${opt}!`);
-                  }}
-                  className={`min-h-[46px] rounded-2xl border-2 border-[#241C47] font-extrabold text-sm ${
-                    initialPoll === opt
-                      ? 'bg-[#FFD23F] text-[#241C47] shadow-[0_3px_0_#241C47]'
-                      : 'bg-white hover:bg-[#FAF9FF]'
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
-            {initialPoll && (
-              <p className="text-xs font-bold text-[#0F8F55]">
-                ✓ Prediction saved: {initialPoll}. Keep testing as you build DNA copies!
-              </p>
-            )}
-          </div>
-
-          <div className="lg:col-span-6 wb-card rounded-3xl p-4 sm:p-5 space-y-3.5">
-            <p className="text-xs font-extrabold text-[#0369A1]">Activity 2 · Engage Scenario</p>
-            <h2 className="text-lg font-extrabold text-[#241C47]">
-              Why Must Cells Copy DNA Before Dividing?
-            </h2>
-            <p className="text-sm text-[#58507A]">
-              Imagine your skin healing a small scratch or your body growing taller by making millions of new cells. What must happen to the DNA inside each cell first?
-            </p>
-            <div className="space-y-2">
-              {[
-                {
-                  text: 'Split the DNA in half so each new cell only gets half the instructions',
-                  ok: false,
-                  reply: 'If cells split DNA in half without copying, new cells would lose half their genes!',
-                },
-                {
-                  text: 'Make an exact duplicate of DNA so every new cell gets a complete instruction set',
-                  ok: true,
-                  reply: 'Exactly right! Cells perform DNA Replication before division so every daughter cell inherits complete genetic instructions.',
-                },
-              ].map((choice, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    if (choice.ok) {
-                      playSuccessSfx();
-                      setGrowthAnswered(true);
-                      onCheer('Ready to Replicate!');
-                    } else {
-                      playErrorSfx();
-                    }
-                    setGrowthFeedback(choice.reply);
-                  }}
-                  className={`min-h-[48px] w-full text-left px-3.5 py-2.5 rounded-2xl border-2 font-bold text-xs sm:text-sm ${
-                    choice.ok && growthAnswered
-                      ? 'bg-[#DCFCE7] border-[#0F8F55] text-[#14532D]'
-                      : 'bg-[#FAF9FF] border-[#241C47] hover:bg-[#EEF6FF]'
-                  }`}
-                >
-                  {choice.text}
-                </button>
-              ))}
-            </div>
-            {growthFeedback && (
-              <p className="text-xs font-bold text-[#241C47] bg-[#FAF9FF] border border-[#D4CDF0] rounded-xl p-3">
-                {growthFeedback}
-              </p>
-            )}
-            <button
-              type="button"
-              disabled={(!initialPoll || !growthAnswered) && !teacherUnlocked}
-              onClick={() => goStep(2)}
-              className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-            >
-              {initialPoll && growthAnswered
-                ? 'Launch DNA Replication Fork Lab'
-                : 'Vote in Poll & Answer Growth Check to continue'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* STAGE 2: HIGH-DETAIL ANIMATED MOLECULAR REPLICATION FORK */}
-      {step === 2 && (
-        <div className="wb-card rounded-3xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-extrabold text-[#0F8F55]">Explore · Activity 3: Unzip, Build, and Seal</p>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#241C47]">
-                Molecular Replication Fork · Stage: {currentStage}
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-xs font-extrabold text-[#241C47]">
-                {docked.length} / 5 docked
-              </span>
-              {docked.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDocked([]);
-                    setSelectedEnzyme(null);
-                    setForkMsg({ ok: true, text: 'Fork reset! Start with #1 Topoisomerase ahead of the Y-fork.' });
-                  }}
-                  className="min-h-[36px] px-2.5 rounded-xl border-2 border-[#241C47] bg-white text-xs font-bold flex items-center gap-1"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reset
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* High-Detail Sculpted Molecular Fork SVG */}
-          <div className="bg-[#0F172A] border-2 border-[#241C47] rounded-2xl p-2 sm:p-3">
-            <svg
-              viewBox="0 0 560 275"
-              className="w-full h-auto max-h-[300px]"
-              role="img"
-              aria-label="Detailed molecular DNA replication fork with sculpted enzyme docking spots"
-            >
-              {/* Stage headers */}
-              <text x="112" y="20" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#7DD3FC">1. UNZIP</text>
-              <text x="330" y="20" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#FDE047">2. BUILD (5&apos;→3&apos;)</text>
-              <text x="495" y="20" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#F9A8D4">3. SEAL</text>
-
-              {/* Original Parent Double Helix (Left stem — Indigo Template Strands) */}
-              <path d="M 24 114 Q 58 92 92 114 T 162 114 T 196 130" fill="none" stroke="#818CF8" strokeWidth="7" strokeLinecap="round" />
-              <path d="M 24 146 Q 58 168 92 146 T 162 146 T 196 130" fill="none" stroke="#6366F1" strokeWidth="7" strokeLinecap="round" />
-              {/* Intact H-bond rungs on parent stem */}
-              {[42, 64, 114, 138, 170].map((x, idx) => (
-                <line key={idx} x1={x} y1="116" x2={x} y2="144" stroke="#38BDF8" strokeWidth="3" strokeDasharray="3 3" />
-              ))}
-              <text x="20" y="102" fontSize="10" fontWeight="900" fill="#C7D2FE">3&apos; Parent</text>
-              <text x="20" y="168" fontSize="10" fontWeight="900" fill="#C7D2FE">5&apos; Parent</text>
-
-              {/* Unzipped Leading Template (Upper Fork) */}
-              <path d="M 196 130 C 242 66, 330 58, 530 58" fill="none" stroke="#818CF8" strokeWidth="8" strokeLinecap="round" />
-              <text x="536" y="62" fontSize="10" fontWeight="900" fill="#C7D2FE">5&apos;</text>
-              {/* Exposed base teeth along upper template */}
-              {[256, 282, 308, 334, 360, 386, 412, 438, 464, 490].map((x, idx) => (
-                <line key={idx} x1={x} y1="62" x2={x} y2="78" stroke={['#FFD23F', '#2FA8FF', '#FF4FA3', '#22C58B'][idx % 4]} strokeWidth="4" strokeLinecap="round" />
-              ))}
-
-              {/* Unzipped Lagging Template (Lower Fork) */}
-              <path d="M 196 130 C 242 194, 330 212, 530 212" fill="none" stroke="#6366F1" strokeWidth="8" strokeLinecap="round" />
-              <text x="536" y="216" fontSize="10" fontWeight="900" fill="#C7D2FE">3&apos;</text>
-              {/* Exposed base teeth along lower template */}
-              {[256, 282, 308, 334, 360, 386, 412, 438, 464, 490].map((x, idx) => (
-                <line key={idx} x1={x} y1="208" x2={x} y2="192" stroke={['#2FA8FF', '#FFD23F', '#22C58B', '#FF4FA3'][idx % 4]} strokeWidth="4" strokeLinecap="round" />
-              ))}
-
-              {/* RNA Primers (appear when Primase docked) */}
-              {docked.includes('primase') && (
-                <g className="animate-wb-pop">
-                  <rect x="292" y="80" width="44" height="9" rx="4" fill="#FF8A2B" stroke="#FEF08A" strokeWidth="1.5" />
-                  <rect x="336" y="182" width="36" height="9" rx="4" fill="#FF8A2B" stroke="#FEF08A" strokeWidth="1.5" />
-                  <rect x="444" y="182" width="36" height="9" rx="4" fill="#FF8A2B" stroke="#FEF08A" strokeWidth="1.5" />
-                  <text x="314" y="102" textAnchor="middle" fontSize="9" fontWeight="900" fill="#FDBA74">RNA Primer</text>
-                </g>
-              )}
-
-              {/* New Daughter Strands in Bright Emerald (appear when Polymerase docked) */}
-              {docked.includes('polymerase') && (
-                <g className="animate-wb-pop">
-                  {/* Continuous Leading Daughter Strand (5' -> 3') */}
-                  <line x1="252" y1="84" x2="514" y2="84" stroke="#22C58B" strokeWidth="8" strokeLinecap="round" />
-                  <text x="395" y="104" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#4ADE80">
-                    Leading Strand (Continuous 5&apos; → 3&apos;)
-                  </text>
-
-                  {/* Lagging Strand Okazaki Fragments (#1 and #2 with visible gap until Ligase seals) */}
-                  <line x1="262" y1="186" x2="372" y2="186" stroke="#22C58B" strokeWidth="8" strokeLinecap="round" />
-                  <line
-                    x1={docked.includes('ligase') ? '372' : '392'}
-                    y1="186"
-                    x2="514"
-                    y2="186"
-                    stroke="#22C58B"
-                    strokeWidth="8"
-                    strokeLinecap="round"
-                  />
-                  {!docked.includes('ligase') && (
-                    <text x="382" y="176" textAnchor="middle" fontSize="9" fontWeight="900" fill="#FDA4AF">NICK</text>
-                  )}
-                  <text x="316" y="232" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#86EFAC">Okazaki #1</text>
-                  <text x="454" y="232" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#86EFAC">Okazaki #2</text>
-                </g>
-              )}
-
-              {/* Ligase Sealed Glow */}
-              {docked.includes('ligase') && (
-                <g className="animate-wb-pop">
-                  <rect x="364" y="178" width="38" height="16" rx="8" fill="#FF4FA3" fillOpacity="0.38" stroke="#FF4FA3" strokeWidth="2.5" />
-                  <text x="280" y="260" textAnchor="middle" fontSize="11.5" fontWeight="900" fill="#86EFAC">
-                    Semi-Conservative Complete: 2 Identical DNA Copies (1 Indigo Original + 1 Emerald New)!
-                  </text>
-                </g>
-              )}
-
-              {/* Interactive Sculpted Enzyme Target Spots */}
-              {ENZYMES.map((ez) => {
-                const isDone = docked.includes(ez.id);
-                const isNext = !isDone && docked.length + 1 === ez.order;
-                return (
-                  <g
-                    key={ez.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Dock spot ${ez.order} for ${ez.name}`}
-                    className="cursor-pointer"
-                    onClick={() => handleSpotClick(ez)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSpotClick(ez);
-                      }
-                    }}
-                  >
-                    {isNext && (
-                      <circle cx={ez.spotX} cy={ez.spotY} r="30" fill={ez.color} fillOpacity="0.22" stroke={ez.color} strokeWidth="2" strokeDasharray="5 4" />
-                    )}
-                    {/* Distinct sculpted silhouette per enzyme when docked */}
-                    {isDone && ez.id === 'helicase' ? (
-                      <polygon
-                        points={`${ez.spotX - 24},${ez.spotY} ${ez.spotX - 10},${ez.spotY - 22} ${ez.spotX + 18},${ez.spotY - 22} ${ez.spotX + 26},${ez.spotY} ${ez.spotX + 18},${ez.spotY + 22} ${ez.spotX - 10},${ez.spotY + 22}`}
-                        fill={ez.color}
-                        stroke="#FFFFFF"
-                        strokeWidth="2.5"
-                      />
-                    ) : (
-                      <circle
-                        cx={ez.spotX}
-                        cy={ez.spotY}
-                        r={isDone ? 22 : 21}
-                        fill={isDone ? ez.color : '#1E293B'}
-                        stroke={isDone ? '#FFFFFF' : isNext ? '#FFD23F' : '#64748B'}
-                        strokeWidth="3"
-                        strokeDasharray={isDone ? undefined : '5 3'}
-                      />
-                    )}
-                    <text
-                      x={ez.spotX}
-                      y={ez.spotY + 5}
-                      textAnchor="middle"
-                      fontSize="13"
-                      fontWeight="900"
-                      fill="#FFFFFF"
-                    >
-                      {isDone ? '✓' : ez.order}
-                    </text>
-                    <text
-                      x={ez.spotX}
-                      y={ez.spotY + 37}
-                      textAnchor="middle"
-                      fontSize="9.5"
-                      fontWeight="900"
-                      fill="#E2E8F0"
-                    >
-                      {isDone ? ez.name : `Spot ${ez.order}`}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-
-          <div
-            className={`rounded-2xl p-3.5 border-2 font-bold text-sm flex items-start justify-between gap-2 ${
-              forkMsg.ok
-                ? 'bg-[#FAF9FF] border-[#241C47] text-[#241C47]'
-                : 'bg-[#FFE4EC] border-[#D4235F] text-[#881337]'
-            }`}
-          >
-            <span>{forkMsg.text}</span>
-            <button
-              type="button"
-              onClick={() => speakText(forkMsg.text, true)}
-              aria-label="Read enzyme feedback"
-              className="min-w-[40px] min-h-[40px] rounded-xl border-2 border-[#241C47] bg-[#FFD23F] flex items-center justify-center shrink-0"
-            >
-              <Volume2 className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Enzyme Dock */}
-          <div>
-            <p className="text-xs font-extrabold text-[#241C47] mb-2">
-              Enzyme Dock (select an enzyme, then tap its numbered target on the fork):
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {ENZYMES.map((ez) => {
-                const isDone = docked.includes(ez.id);
-                const isSel = selectedEnzyme === ez.id;
-                return (
-                  <button
-                    key={ez.id}
-                    type="button"
-                    disabled={isDone}
-                    onClick={() => {
-                      playTapSfx();
-                      setSelectedEnzyme(ez.id);
-                      setForkMsg({
-                        ok: true,
-                        text: `${ez.name} selected (${ez.stage} stage). Now tap Spot #${ez.order} on the replication fork!`,
-                      });
-                    }}
-                    className={`min-h-[52px] px-2.5 py-2 rounded-2xl border-2 border-[#241C47] font-extrabold text-xs text-center flex flex-col items-center justify-center gap-0.5 ${
-                      isDone
-                        ? 'bg-[#DCFCE7] text-[#14532D] opacity-65'
-                        : isSel
-                        ? 'bg-[#FFD23F] text-[#241C47] shadow-[0_3px_0_#241C47]'
-                        : 'bg-white hover:bg-[#EEF6FF]'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full border border-[#241C47] shrink-0"
-                        style={{ backgroundColor: ez.color }}
-                      />
-                      {ez.name}
-                    </span>
-                    <span className="text-[10px] font-bold text-[#58507A]">
-                      {isDone ? 'Docked ✓' : ez.stage}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={!allDocked && !teacherUnlocked}
-            onClick={() => goStep(3)}
-            className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-          >
-            {allDocked || teacherUnlocked
-              ? 'Next: Be the DNA Polymerase (5′→3′)'
-              : `Dock all 5 enzymes (${docked.length}/5) to continue`}
-          </button>
-        </div>
-      )}
-
-      {/* STAGE 3: BE THE DNA POLYMERASE (LEADING & LAGGING 5'->3' BUILDER) */}
-      {step === 3 && (
-        <div className="wb-card rounded-3xl p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-extrabold text-[#7C5CFF]">Elaborate · Complementary Base Pairing</p>
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#241C47]">
-                Be the DNA Polymerase (5′ → 3′)
-              </h2>
-            </div>
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  playTapSfx();
-                  setStrandMode('leading');
-                }}
-                className={`min-h-[38px] px-3 rounded-xl border-2 text-xs font-extrabold ${
-                  strandMode === 'leading'
-                    ? 'bg-[#FFD23F] border-[#241C47] text-[#241C47]'
-                    : 'bg-white border-[#D4CDF0] text-[#58507A]'
-                }`}
-              >
-                Leading {leadingComplete ? '✓' : ''}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playTapSfx();
-                  setStrandMode('lagging');
-                }}
-                className={`min-h-[38px] px-3 rounded-xl border-2 text-xs font-extrabold ${
-                  strandMode === 'lagging'
-                    ? 'bg-[#FFD23F] border-[#241C47] text-[#241C47]'
-                    : 'bg-white border-[#D4CDF0] text-[#58507A]'
-                }`}
-              >
-                Lagging (Okazaki) {laggingComplete ? '✓' : ''}
-              </button>
-            </div>
-          </div>
-
-          {/* Template vs Newly Synthesized Strand */}
-          <div className="rounded-2xl bg-[#EEF6FF] border-2 border-[#241C47] p-4 space-y-3">
-            <div>
-              <p className="text-[11px] font-extrabold text-[#58507A] mb-1">
-                {strandMode === 'leading'
-                  ? 'Original Template Strand (3′ → 5′)'
-                  : 'Lagging Template Segment (3′ → 5′ · Okazaki Fragment)'}
-              </p>
-              <div className="grid grid-cols-6 gap-1.5">
-                {activeTemplate.map((b, i) => (
-                  <div
-                    key={i}
-                    className={`min-h-[46px] rounded-xl border-2 flex items-center justify-center font-mono font-extrabold text-base ${
-                      i === activeBuilt.length ? 'border-[#D91C79] ring-2 ring-[#FFD23F]' : 'border-[#241C47]'
-                    }`}
-                    style={{ backgroundColor: DNA_BASE_INFO[b].color }}
-                  >
-                    {b}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-extrabold text-[#0F8F55] mb-1">
-                New Daughter Strand (Built 5′ → 3′)
-              </p>
-              <div className="grid grid-cols-6 gap-1.5">
-                {activeTemplate.map((_, i) => {
-                  const placedBase = activeBuilt[i];
-                  return (
-                    <div
-                      key={i}
-                      className={`min-h-[46px] rounded-xl border-2 flex items-center justify-center font-mono font-extrabold text-base ${
-                        placedBase
-                          ? 'border-[#0F8F55] bg-[#DCFCE7] text-[#14532D]'
-                          : 'border-dashed border-[#A599D6] bg-white text-[#94A3B8]'
-                      }`}
-                    >
-                      {placedBase ?? '?'}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <p className="text-sm font-bold text-[#241C47] bg-[#FAF9FF] border-2 border-[#241C47] rounded-2xl p-3">
-            {buildMsg}
+    <details className="discussion text-left">
+      <summary>Draw DNA replication · 15 points</summary>
+      <p>
+        Sketch the three stages. Label the parts, describe what each does and explain why
+        replication matters.
+      </p>
+      {rubric.map(([title, high, mid, low]) => (
+        <details key={title}>
+          <summary>{title} · 3 points</summary>
+          <p>
+            <b>3</b> · {high}
           </p>
+          <p>
+            <b>2</b> · {mid}
+          </p>
+          <p>
+            <b>1</b> · {low}
+          </p>
+        </details>
+      ))}
+    </details>
+  );
+}
 
-          <div className="grid grid-cols-4 gap-2">
-            {BASE_CHOICES.map((b) => (
-              <button
-                key={b}
-                type="button"
-                disabled={activeBuilt.length >= activeTemplate.length}
-                onClick={() => addBase(b)}
-                className="wb-btn min-h-[52px] rounded-2xl font-mono font-extrabold text-lg text-[#241C47]"
-                style={{ backgroundColor: DNA_BASE_INFO[b].color }}
-              >
-                {b}
-              </button>
-            ))}
-          </div>
+function labInstruction(placed: number, built: number) {
+  if (placed === 5) return result;
+  if (placed === 4 && built < 12) {
+    const strand =
+      built < 6
+        ? 'Leading strand'
+        : built < 9
+          ? 'Lagging strand, first fragment'
+          : 'Lagging strand, second fragment';
+    const info =
+      built === 0
+        ? 'Build continuously toward the fork. '
+        : built === 6
+          ? 'The templates run in opposite directions. Build short Okazaki fragments away from the fork. '
+          : '';
+    return strand + '. ' + info + 'Which base pairs with ' + sites[built].template + '?';
+  }
+  return enzymes[placed][1] + ' Tap the highlighted card or target ' + (placed + 1) + '.';
+}
 
+export function Session4Replication(props: SessionComponentProps) {
+  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked } = props;
+  const [step, setStep] = useState(0);
+  const lab = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (step === 2 && window.matchMedia('(max-width: 639px) and (max-height: 720px)').matches) {
+      lab.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }, [step]);
+  const [votes] = useState(() => shuffled(['Agree', 'Disagree', 'Unsure']));
+  const [cards] = useState(() => shuffled(enzymes.map((_, i) => i)));
+  const [bases] = useState(() => {
+    let previous = -1;
+    return sites.map(({ match }) => {
+      const choices = shuffled(['A', 'T', 'C', 'G']);
+      if (choices.indexOf(match) === previous) choices.push(choices.shift()!);
+      previous = choices.indexOf(match);
+      return choices;
+    });
+  });
+  const [vote, setVote] = useState('');
+  const [reason, setReason] = useState('');
+  const [finalVote, setFinalVote] = useState('');
+  const [prediction, setPrediction] = useState('');
+  const [revealed, setRevealed] = useState(false);
+  const [placed, setPlaced] = useState(0);
+  const [built, setBuilt] = useState(0);
+  const [question, setQuestion] = useState(0);
+  const [show, setShow] = useState(false);
+  const [responses, setResponses] = useState(prompts.map(() => ''));
+  const [logged, setLogged] = useState('');
+  const voice = useLessonVoice(
+    narrationOn,
+    claim + ' Do you agree, disagree or feel unsure? Give one reason.',
+  );
+  // The opening claim is already printed above the controls. Keep it in the audio.
+  const guide = (
+    <LessonVoice
+      voice={step === 0 ? { ...voice, caption: voice.caption.replace(claim, '').trim() } : voice}
+      on={narrationOn}
+    />
+  );
+  const complete = placed === 5;
+  const building = placed === 4 && built < 12;
+  const stage = placed < 3 ? 0 : placed === 3 || building ? 1 : 2;
+  const current = prompts[question];
+  const last = question === prompts.length - 1;
+  const pollReady = !!vote && !!reason.trim();
+  const max = Math.max(props.checkpoint?.unlocked ?? 0, teacherUnlocked
+    ? 4
+    : !pollReady
+      ? 0
+      : !revealed
+        ? 1
+        : !complete
+          ? 2
+          : !(last && show)
+            ? 3
+            : 4);
+
+  function poll(revisit = false) {
+    return (
+      <div className="rep-votes" role="group" aria-label={revisit ? 'Final vote' : 'First vote'}>
+        {votes.map((v) => (
           <button
-            type="button"
-            disabled={!builderReady && !teacherUnlocked}
-            onClick={() => goStep(4)}
-            className="wb-btn w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-          >
-            {builderReady || teacherUnlocked
-              ? 'Next: Check Your Understanding (6 Items)'
-              : `Pair all 6 bases (${activeBuilt.length}/6) to continue`}
-          </button>
-        </div>
-      )}
-
-      {/* STAGE 4: EVALUATE 6-ITEM PDF QUIZ */}
-      {step === 4 && (
-        <div className="wb-card rounded-3xl p-4 sm:p-5">
-          <QuizPanel
-            questions={session.quiz}
-            sessionNumber={4}
-            onCheer={onCheer}
-            onComplete={() => {
-              playCelebrationSfx();
-              onSessionComplete(4);
-              setStep(5);
+            key={v}
+            aria-pressed={(revisit ? finalVote : vote) === v}
+            onClick={() => {
+              if (revisit) {
+                setFinalVote(v);
+                voice.read(importance);
+              } else {
+                setVote(v);
+                voice.read(
+                  'You chose ' +
+                    v +
+                    '. Write one reason. You can revisit your vote after the lesson.',
+                );
+              }
             }}
-          />
-        </div>
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  const record = [
+    'First vote: ' + (vote || 'Skipped') + '. ' + reason.trim(),
+    'Final vote: ' + finalVote,
+    prediction.trim() && 'Prediction: ' + prediction.trim(),
+    ...responses.map((r, i) => r.trim() && prompts[i][0] + ' ' + r.trim()),
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const revisit = (
+    <div className="rep-revisit">
+      <h3>Revisit your vote</h3>
+      <p>“{claim}”</p>
+      {vote && (
+        <p>
+          <b>Before · {vote}</b>　{reason}
+        </p>
       )}
-
-      {/* STAGE 5: COMPLETION + PDF ACTIVITY 1 POLL REVISIT */}
-      {step === 5 && (
-        <div className="wb-card rounded-3xl p-5 sm:p-6 space-y-4 animate-wb-pop">
-          <div className="text-center space-y-2">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#22C58B] border-2 border-[#241C47] mx-auto">
-              <Sparkles className="w-7 h-7 text-white" />
-            </div>
-            <h2 className="text-2xl font-extrabold text-[#241C47]">Session 4 Complete!</h2>
-            <p className="text-sm text-[#58507A] max-w-md mx-auto">
-              You mastered Unzip, Build, and Seal and synthesized semi-conservative DNA copies! Session 5: Types of Point Mutations is now unlocked.
-            </p>
-          </div>
-
-          {/* Revisit Opening Claim (exact PDF p. 22 reflection!) */}
-          <div className="rounded-2xl bg-[#FAF9FF] border-2 border-[#241C47] p-4 max-w-lg mx-auto space-y-2.5">
-            <p className="text-xs font-extrabold text-[#0369A1]">
-              Revisit Your Opening Poll {initialPoll ? `(You started with: ${initialPoll})` : ''}
-            </p>
-            <p className="text-sm font-bold text-[#241C47]">
-              &ldquo;Every change in DNA changes an organism&apos;s trait.&rdquo; — What do you think now?
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {(['Agree', 'Disagree', 'Unsure'] as PollChoice[]).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setRevisitPoll(opt);
-                    onAddLabEntry({
-                      sessionId: 4,
-                      sessionTitle: session.title,
-                      title: 'Replication Claim Revisit',
-                      traitOrEffect: `Initial vote: ${initialPoll ?? 'Skipped'} → Final vote: ${opt}. (Silent mutations can change DNA without changing the amino acid or trait!)`,
-                    });
-                  }}
-                  className={`min-h-[42px] rounded-xl border-2 border-[#241C47] font-extrabold text-xs ${
-                    revisitPoll === opt ? 'bg-[#FFD23F]' : 'bg-white'
-                  }`}
-                >
-                  {revisitPoll === opt ? `✓ ${opt}` : opt}
-                </button>
-              ))}
-            </div>
-            {revisitPoll && (
-              <p className="text-xs font-semibold text-[#0F8F55]">
-                Key takeaway: <strong>Disagree</strong> — some DNA changes are silent and keep the same amino acid, while others do alter proteins and traits!
-              </p>
-            )}
-          </div>
-
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={onBackToHub}
-              className="wb-btn min-h-[48px] px-6 py-3 rounded-2xl bg-[#D91C79] text-white font-extrabold text-base"
-            >
-              Back to Sessions
-            </button>
-          </div>
-        </div>
+      {poll(true)}
+      {finalVote && (
+        <>
+          <p>
+            Some DNA changes leave the amino acid sequence unchanged. A trait can stay the same.
+          </p>
+          <button
+            className="rep-secondary"
+            disabled={logged === record}
+            onClick={() => {
+              onAddLabEntry({
+                sessionId: 4,
+                sessionTitle: session.title,
+                title: 'DNA replication reflection',
+                notes: record,
+              });
+              setLogged(record);
+              voice.read('Your reflection is saved in the Lab Log.');
+            }}
+          >
+            {logged === record ? 'Saved to Lab Log' : 'Save reflection to Lab Log'}
+          </button>
+        </>
       )}
+      <Assignment />
     </div>
   );
-};
+  const quiz = useGuidedCheck(props, voice, step, setStep, go, revisit);
+
+  function go(n: number) {
+    if (step === n || n > max) return;
+    if (step === 5) quiz.resetScore();
+    setStep(n);
+    voice.read(
+      [
+        claim + ' Give one reason for your choice.',
+        revealed ? predictionAnswer : growth,
+        labInstruction(placed, built),
+        show ? current[1] + (last ? ' ' + importance : '') : current[0],
+        quiz.prompt,
+      ][n],
+    );
+    window.scrollTo(0, 0);
+  }
+  function next(n: number, text: string) {
+    return (
+      <button className="lesson-next" disabled={n > max} onClick={() => go(n)}>
+        {text}
+        <ArrowRight />
+      </button>
+    );
+  }
+  function dock(index: number) {
+    if (complete || building) return;
+    if (index !== placed) {
+      playErrorSfx();
+      voice.read('Find ' + enzymes[placed][0] + ' first. ' + enzymes[placed][1]);
+      return;
+    }
+    playSuccessSfx();
+    setPlaced(placed + 1);
+    voice.read(labInstruction(placed + 1, built));
+  }
+  function pair(base: string) {
+    const site = sites[built];
+    if (base !== site.match) {
+      playErrorSfx();
+      voice.read(
+        'Try again. A pairs with T and C pairs with G. Which base pairs with ' +
+          site.template +
+          '?',
+      );
+      return;
+    }
+    playSuccessSfx();
+    setBuilt(built + 1);
+    voice.read(labInstruction(placed, built + 1));
+  }
+  function revealAnswer() {
+    setShow(true);
+    voice.read(current[1] + (last ? ' ' + importance : ''));
+  }
+  return (
+    <div className="anatomy organization replication">
+      <div className="flex items-center justify-between gap-2">
+        <LessonTitle lesson={props} />
+        <VoiceSwitch on={narrationOn} toggle={onToggleNarration} />
+      </div>
+      <nav className="org-progress" aria-label="Lesson activities">
+        {[...session.stepLabels, 'Check'].map((label, i) => (
+          <button
+            key={label}
+            aria-label={label}
+            aria-current={Math.min(4, step) === i ? 'step' : undefined}
+            disabled={i > max}
+            onClick={() => go(i)}
+          >
+            {i > max ? (
+              <LockKeyhole size={12} />
+            ) : i < step ? (
+              <CheckCircle2 size={14} />
+            ) : (
+              <b>{i + 1}</b>
+            )}
+            {label}
+          </button>
+        ))}
+      </nav>
+      {step === 0 && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>DNA’s contributors</h2>
+            <span>Opening poll</span>
+          </div>
+          <blockquote>“{claim}”</blockquote>
+          {poll()}
+          {guide}
+          <label>
+            My reason
+            <GrowingTextarea
+              rows={2}
+              value={reason}
+              maxLength={400}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="I think this because…"
+            />
+          </label>
+          {next(1, 'Make a prediction')}
+        </section>
+      )}
+      {step === 1 && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>Guess the DNA picture</h2>
+            <span>Cell division</span>
+          </div>
+          <GrowthPicture revealed={revealed} />
+          {revealed && <p>{growth}</p>}
+          {guide}
+          {revealed ? (
+            <>
+              {prediction.trim() && (
+                <p>
+                  <b>Your prediction</b> · {prediction}
+                </p>
+              )}
+              {next(2, 'Open the replication lab')}
+            </>
+          ) : (
+            <>
+              <label>
+                My prediction
+                <GrowingTextarea
+                  rows={2}
+                  value={prediction}
+                  maxLength={400}
+                  onChange={(e) => setPrediction(e.target.value)}
+                  placeholder="How could both cells get a copy?"
+                />
+              </label>
+              <button
+                className="lesson-next"
+                onClick={() => {
+                  setRevealed(true);
+                  voice.read(predictionAnswer);
+                }}
+              >
+                {prediction.trim() ? 'Compare my prediction' : 'I answered aloud'}
+                <ArrowRight />
+              </button>
+            </>
+          )}
+        </section>
+      )}
+      {step === 2 && (
+        <section ref={lab} className="lesson-panel org-sheet rep-lab">
+          <div className="lesson-heading">
+            <h2>
+              {complete
+                ? 'Two DNA copies'
+                : building
+                  ? built < 6
+                    ? 'Leading strand'
+                    : 'Lagging strand'
+                  : enzymes[placed][0]}
+            </h2>
+            <span>{building ? built + ' of 12 bases' : placed + ' of 5 enzymes'}</span>
+          </div>
+          <ol className="rep-stages">
+            {['Unzip', 'Build', 'Seal'].map((name, i) => (
+              <li
+                key={name}
+                aria-current={stage === i ? 'step' : undefined}
+                data-done={complete || stage > i}
+              >
+                {i + 1}　{name}
+              </li>
+            ))}
+          </ol>
+          <ReplicationDiagram
+            placed={placed}
+            built={built}
+            enzyme={building ? undefined : enzymes[placed]?.[0]}
+            dock={() => dock(placed)}
+          />
+          {placed >= 4 && (
+            <div className="rep-key">
+              <span>Original strand</span>
+              <span>New strand</span>
+            </div>
+          )}
+          {guide}
+          {complete ? (
+            <>
+              {next(3, 'DNA in everyday life')}
+              <button
+                className="rep-secondary"
+                onClick={() => {
+                  setPlaced(0);
+                  setBuilt(0);
+                  voice.read(labInstruction(0, 0));
+                }}
+              >
+                <RotateCcw size={15} />
+                Replay lab
+              </button>
+            </>
+          ) : building ? (
+            <div className="rep-votes rep-pairs">
+              {bases[built].map((v) => (
+                <button key={v} onClick={() => pair(v)}>
+                  {v}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="rep-dock" role="group" aria-label="Enzyme dock">
+              {cards.map((i) => (
+                <button
+                  key={i}
+                  disabled={placed > i}
+                  data-active={i === placed}
+                  onClick={() => dock(i)}
+                >
+                  {enzymes[i][0]}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+      {step === 3 && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>DNA in everyday life</h2>
+            <span>{question + 1} of 4</span>
+          </div>
+          <progress
+            className="w-full h-2"
+            aria-label="Discussion progress"
+            value={question + Number(show)}
+            max={4}
+          />
+          {show && <h3>{current[0]}</h3>}
+          {guide}
+          {!show ? (
+            <>
+              <label>
+                Your answer
+                <GrowingTextarea
+                  rows={3}
+                  value={responses[question]}
+                  maxLength={400}
+                  placeholder="Write here or discuss with a partner."
+                  onChange={(e) =>
+                    setResponses(responses.map((v, i) => (question === i ? e.target.value : v)))
+                  }
+                />
+              </label>
+              <button className="lesson-next" onClick={revealAnswer}>
+                Compare answers <ArrowRight />
+              </button>
+            </>
+          ) : (
+            <>
+              {responses[question].trim() && (
+                <p>
+                  <b>Your answer</b> · {responses[question]}
+                </p>
+              )}
+              {last ? (
+                next(4, 'Start knowledge check')
+              ) : (
+                <button
+                  className="lesson-next"
+                  onClick={() => {
+                    setQuestion(question + 1);
+                    setShow(false);
+                    voice.read(prompts[question + 1][0]);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  Next prompt <ArrowRight />
+                </button>
+              )}
+            </>
+          )}
+        </section>
+      )}
+      {quiz.content}
+    </div>
+  );
+}

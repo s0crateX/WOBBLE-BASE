@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOfflineStatus } from './offlineStatus';
 import type { GraphicsPreference } from '../lib/storage';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -65,25 +66,17 @@ export function useOnlineStatus() {
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
-  const [offlineReady, setOfflineReady] = useState(false);
+  const offlineReady = useOfflineStatus() === 'ready';
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
     const onOffline = () => setIsOnline(false);
-    const onOfflineReady = () => setOfflineReady(true);
 
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    window.addEventListener('wobble-offline-ready', onOfflineReady);
-
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      setOfflineReady(true);
-    }
-
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      window.removeEventListener('wobble-offline-ready', onOfflineReady);
     };
   }, []);
 
@@ -134,12 +127,12 @@ export function useDeviceProfile(pref: GraphicsPreference): DevicePerformancePro
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isLowSpec = isSoftwareGl || cores <= 4 || mem <= 4;
-    const maxDpr = isSoftwareGl ? 1 : isLowSpec ? 1.25 : 1.75;
+    const maxDpr = isSoftwareGl ? 1.5 : isLowSpec ? 2 : 3;
     return {
       isSoftwareGl,
       isLowSpec,
       prefersReducedMotion,
-      recommendedMode: '3d',
+      recommendedMode: isLowSpec ? 'lite2d' : '3d',
       maxDpr,
     };
   });
@@ -153,6 +146,6 @@ export function useDeviceProfile(pref: GraphicsPreference): DevicePerformancePro
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  const activeMode: '3d' | 'lite2d' = pref === 'lite2d' ? 'lite2d' : '3d';
+  const activeMode = pref === 'auto' ? profile.recommendedMode : pref;
   return { ...profile, activeMode };
 }
