@@ -1,4 +1,4 @@
-import { GrowingTextarea } from './GrowingTextarea';
+import { useActivity, stringValue } from '../hooks/useActivity';
 import { useQuizChoices } from '../hooks/useQuizChoices';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Trophy } from 'lucide-react';
@@ -6,23 +6,38 @@ import { LessonVoice, type Voice } from './LessonVoice';
 import { playSuccessSfx, playErrorSfx } from '../lib/audio';
 import type { SessionComponentProps } from '../sessions/types';
 
+const cheerPhrases = ['Spot on!', 'Nice work!', 'Great answer!', 'Awesome!'];
+
 export function useGuidedCheck(
-  { session, checkpoint, onCheckpoint, narrationOn, onSessionComplete, onBackToHub }: SessionComponentProps,
+  {
+    session,
+    checkpoint,
+    onCheckpoint,
+    narrationOn,
+    onCheer,
+    onSessionComplete,
+    onBackToHub,
+  }: SessionComponentProps,
   voice: Voice,
   step: number,
-  setStep: (step: 5) => void,
-  go: (step: 0 | 1 | 2 | 3 | 4) => void,
+  setStep: (step: 3) => void,
+  go: (step: 0 | 1 | 2) => void,
   extension?: React.ReactNode,
   illustrate?: (prompt: string) => { visual: React.ReactNode; caption: string } | undefined,
 ) {
   const [index, setIndex] = useState(checkpoint?.question ?? 0);
-  const [wrong, setWrong] = useState<number | null>(null);
+  const [answer, setAnswer] = useActivity('quizAnswer', '', stringValue);
+  const { questions, reshuffle } = useQuizChoices(session.quiz, session.id, step === 2);
+  const question = questions[index];
+  const selected = question.options.indexOf(answer);
+  const correct = selected === question.answerIndex;
+  const wrong = !correct && selected >= 0 ? selected : null;
   const [missed, setMissed] = useState<number[]>(checkpoint?.missed ?? []);
   const restoring = useRef(checkpoint?.step ?? 0);
 
   // Use each lesson's normal navigation to initialize its activity and narration.
   useLayoutEffect(() => {
-    if (!checkpoint || step === 5) return;
+    if (!checkpoint || step === 3) return;
     if (restoring.current && step === 0) {
       go(restoring.current);
       return;
@@ -32,52 +47,57 @@ export function useGuidedCheck(
       onCheckpoint({
         step: step as typeof checkpoint.step,
         unlocked: Math.max(checkpoint.unlocked, step),
-        question: index, missed, open: true,
+        question: index,
+        missed,
+        open: true,
       });
     }
   }, [checkpoint, step, index, missed, onCheckpoint, go]);
-  const [correct, setCorrect] = useState(false);
-  const written = session.id === 3 || session.id === 4;
-  const [draft, setDraft] = useState('');
-  const [revealed, setRevealed] = useState(false);
-  const { questions, reshuffle } = useQuizChoices(session.quiz, session.id, step === 4);
-  const question = questions[index];
+
+  const heading = useRef<HTMLHeadingElement>(null);
+  const advanceButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (step === 2 && correct) advanceButton.current?.focus({ preventScroll: true });
+    else heading.current?.focus({ preventScroll: true });
+  }, [step, index, correct]);
   const total = questions.length;
   const score = total - missed.length;
   const readQuestion = (i: number) => questions[i].prompt;
+
   function choose(i: number) {
     if (correct) return;
+    setAnswer(question.options[i]);
     if (i === question.answerIndex) {
-      setWrong(null);
-      setCorrect(true);
       playSuccessSfx();
+      onCheer(cheerPhrases[index % cheerPhrases.length]);
       voice.read('Correct! ' + question.explanation);
     } else {
-      setWrong(i);
       setMissed((prev) => (prev.includes(index) ? prev : [...prev, index]));
       playErrorSfx();
+      onCheer('Check the hint and retry!');
       voice.read('Try again. ' + question.hint);
     }
   }
+
   function advance() {
     if (!correct) return;
-    setDraft('');
-    setRevealed(false);
     window.scrollTo(0, 0);
     if (index + 1 < total) {
       setIndex(index + 1);
-      setCorrect(false);
+      setAnswer('');
       voice.read(readQuestion(index + 1));
     } else {
       onSessionComplete(session.id);
-      setStep(5);
+      setStep(3);
       setIndex(0);
-      setCorrect(false);
-      setWrong(null);
+      setAnswer('');
+      onCheer('Session complete!');
       voice.read('Session complete! ' + session.thinkPrompt);
     }
   }
-  const illustration = step === 4 ? illustrate?.(question.prompt) : undefined;
+
+  const illustration = step === 2 ? illustrate?.(question.prompt) : undefined;
+  const feedbackBelow = session.id >= 2 && session.id <= 8 && (correct || wrong !== null);
   const guide = (
     <LessonVoice
       voice={
@@ -97,17 +117,14 @@ export function useGuidedCheck(
     },
     content: (
       <>
-        {step === 4 && (
-          <section className="lesson-panel lesson-check max-w-2xl mx-auto">
+        {step === 2 && (
+          <section className="lesson-panel lesson-check w-full max-w-2xl mx-auto">
             <div className="lesson-heading">
-              <h2>
-                {question.matching
-                  ? 'Match It Up!'
-                  : written
-                    ? session.id === 3
-                      ? 'Fill in the blank'
-                      : 'Short answer'
-                    : 'Knowledge check'}
+              <h2 ref={heading} tabIndex={-1}>
+                Knowledge check
+                <span className="sr-only">
+                  , question {index + 1} of {total}. {question.prompt}
+                </span>
               </h2>
               <span>
                 {index + 1} of {total}
@@ -123,48 +140,15 @@ export function useGuidedCheck(
             {!illustration && (correct || wrong !== null) && (
               <h3 className="font-bold">{question.prompt}</h3>
             )}
-            {question.matching && <p>Match each description to a letter. Use each term once.</p>}
-            {guide}
-            {written && !revealed && (
-              <>
-                <label className="text-sm font-semibold">
-                  {session.id === 3
-                    ? 'Complete the sentence here or on paper.'
-                    : 'Write your answer here or on a quarter sheet of paper.'}
-                  <GrowingTextarea
-                    className="mt-2 w-full rounded-xl border border-purple-300 p-3 text-base font-normal"
-                    rows={3}
-                    maxLength={400}
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    placeholder="My answer…"
-                  />
-                </label>
-                <button className="lesson-next" onClick={() => setRevealed(true)}>
-                  {draft.trim() ? 'Compare my answer' : 'I wrote it on paper'} <ArrowRight />
-                </button>
-              </>
-            )}
-            {written && revealed && (
-              <>
-                {draft.trim() && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">My answer · {draft.trim()}</p>}
-                {!correct && (
-                  <p>
-                    Compare your answer and select the best match. Only your selection is scored.
-                  </p>
-                )}
-              </>
-            )}
-            {(!written || revealed) && (
-              <div className="lesson-choices single">
-                {question.options.map((opt, i) => (
+            {!feedbackBelow && guide}
+            <div className="lesson-choices single">
+              {question.options.map((opt, i) => {
+                const letter = 'ABCD'[i];
+                return (
                   <button
                     key={i}
-                    disabled={
-                      correct ||
-                      (question.matching &&
-                        questions.slice(0, index).some((q) => q.answerIndex === i))
-                    }
+                    disabled={correct}
+                    data-letter={letter}
                     data-result={
                       correct && i === question.answerIndex
                         ? 'correct'
@@ -174,26 +158,29 @@ export function useGuidedCheck(
                     }
                     onClick={() => choose(i)}
                   >
-                    <b>{'ABCDE'[i]}</b>
+                    <b>{letter}</b>
                     {opt}
                     {correct && i === question.answerIndex && <CheckCircle2 size={18} />}
                   </button>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
+            {feedbackBelow && guide}
             {correct && (
-              <button className="lesson-next" onClick={advance}>
+              <button ref={advanceButton} className="lesson-next" onClick={advance}>
                 {index + 1 === total ? 'Finish session' : 'Next question'} <ArrowRight />
               </button>
             )}
           </section>
         )}
-        {step === 5 && (
-          <section className="lesson-panel lesson-complete max-w-xl mx-auto text-center">
+        {step === 3 && (
+          <section className="lesson-panel lesson-complete w-full max-w-xl mx-auto text-center">
             <div className="lesson-medal">
               <Trophy size={32} />
             </div>
-            <h2>Session {session.id} complete!</h2>
+            <h2 ref={heading} tabIndex={-1}>
+              Session {session.id} complete!
+            </h2>
             <p className="font-bold">
               {total} of {total} correct · {score} on the first try
             </p>

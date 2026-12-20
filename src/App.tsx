@@ -8,9 +8,11 @@ import {
   Settings,
   WifiOff,
 } from 'lucide-react';
+import { OfflineStatus } from './components/OfflineStatus';
 import { SessionHub, Welcome } from './components/Home';
 import { SESSIONS } from './lib/curriculum';
 import {
+  completeSession,
   firstActivity,
   getDefaultGeneBadges,
   loadInitialState,
@@ -31,8 +33,9 @@ import {
   unlockAudioForIOS,
 } from './lib/audio';
 import { useDeviceProfile, useOnlineStatus, usePWAInstall } from './hooks/usePWA';
-import { ConfettiBurst, WobbleCompanion } from './components/SharedUI';
+import { ConfettiBurst, FloatingBubbles, WobbleCompanion } from './components/SharedUI';
 import { CodonChartSheet } from './components/CodonChartSheet';
+import { ActivityContext } from './hooks/useActivity';
 import { LabNotebookSheet } from './components/LabNotebookSheet';
 import {
   ShortcutGuideSheet,
@@ -94,7 +97,17 @@ export default function App() {
 
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const { isOnline, offlineReady } = useOnlineStatus();
-  const deviceProfile = useDeviceProfile(store.graphicsPref);
+  const [lessonMode, setLessonMode] = useState<GraphicsPreference>();
+  const deviceProfile = useDeviceProfile(lessonMode ?? store.graphicsPref);
+  const saveField = useCallback((key: string, value: unknown) => {
+    setStore(prev => {
+      const checkpoint = prev.checkpoint;
+      if (!checkpoint || activeSessionId !== prev.highestCompleted + 1 || teacherDemo) return prev;
+      return { ...prev, checkpoint: {
+        ...checkpoint, work: { ...checkpoint.work, [key]: value },
+      } };
+    });
+  }, [activeSessionId]);
 
   // Commit before the next paint, including the last interaction before closing.
   React.useLayoutEffect(() => {
@@ -125,7 +138,7 @@ export default function App() {
 
   useEffect(() => {
     if (!cheerMsg) return;
-    const t = window.setTimeout(() => setCheerMsg(null), 2600);
+    const t = window.setTimeout(() => setCheerMsg(null), 1550);
     return () => window.clearTimeout(t);
   }, [cheerMsg]);
 
@@ -169,11 +182,7 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: "instant" });
       playCelebrationSfx();
       setConfettiKey((k) => k + 1);
-      setStore((prev) => ({
-        ...prev,
-        checkpoint: sessionId > prev.highestCompleted ? undefined : prev.checkpoint,
-        highestCompleted: Math.max(prev.highestCompleted, sessionId),
-      }));
+      setStore((prev) => completeSession(prev, sessionId));
       setCheerMsg(null);
     },
     [],
@@ -181,27 +190,24 @@ export default function App() {
 
   const handleToggleGraphicsMode = useCallback(() => {
     playTapSfx();
-    setStore((prev) => {
-      const next: GraphicsPreference =
-        deviceProfile.activeMode === '3d' ? 'lite2d' : '3d';
-      return { ...prev, graphicsPref: next };
-    });
+    setLessonMode(deviceProfile.activeMode === '3d' ? 'lite2d' : '3d');
   }, [deviceProfile.activeMode]);
 
   const handleForceLite2D = useCallback(() => {
-    setStore((prev) => ({ ...prev, graphicsPref: 'lite2d' }));
+    setLessonMode('lite2d');
   }, []);
 
   const openSession = (sessionId: number) => {
-    const unlocked = store.teacherUnlockedAll || sessionId <= store.highestCompleted + 1;
+    const unlocked = store.teacherUnlockedAll || sessionId <= store.highestCompleted + 1 || store.extraCompleted?.includes(sessionId);
     if (!unlocked) return;
     playTapSfx();
     stopSpeaking();
     if (!teacherDemo && sessionId === store.highestCompleted + 1) {
       setStore(prev => ({ ...prev, checkpoint: { ...(prev.checkpoint ?? firstActivity), open: true } }));
     }
+    setLessonMode(undefined);
     setActiveSessionId(sessionId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   const backToHub = () => {
@@ -209,6 +215,7 @@ export default function App() {
     stopSpeaking();
     setCheerMsg(null);
     setConfettiKey(0);
+    setLessonMode(undefined);
     setActiveSessionId(null);
     setStore(prev => prev.checkpoint?.open
       ? { ...prev, checkpoint: { ...prev.checkpoint, open: false } }
@@ -227,14 +234,15 @@ export default function App() {
 
   /* ---------- Main Mobile-First Workspace ---------- */
   return (
-    <div className="min-h-dvh flex flex-col" data-in-session={!!activeSessionMeta}>
+    <div className="min-h-dvh flex flex-col relative" data-in-session={!!activeSessionMeta}>
+      {!activeSessionMeta && !deviceProfile.isLowSpec && <FloatingBubbles />}
       {saveFailed && (
-        <div role="alert" className="bg-amber-100 px-3 py-2 text-xs">
+        <div role="alert" className="bg-amber-100 px-3 py-2 text-xs relative z-20">
           Changes could not be saved. Storage may be full, blocked or changed in another tab.
         </div>
       )}
       {/* Compact sticky header */}
-      <header className="sticky top-0 z-30 h-[calc(56px+env(safe-area-inset-top))] pt-safe sm:h-[calc(60px+env(safe-area-inset-top))] bg-white border-b border-[#dedbe6] print:hidden">
+      <header className="sticky top-0 z-30 h-[calc(56px+env(safe-area-inset-top))] pt-safe sm:h-[calc(60px+env(safe-area-inset-top))] bg-white/95 backdrop-blur-sm border-b-2 border-[#e3dbf9] print:hidden">
         <div className="max-w-6xl mx-auto h-full px-3 sm:px-5 flex items-center justify-between gap-2">
           {/* Left: Brand or Back to Hub */}
           <div className="flex items-center gap-2 min-w-0">
@@ -248,27 +256,30 @@ export default function App() {
                 <span>Hub</span>
               </button>
             ) : (
-              <Dna className="w-6 h-6 text-[#bf166a] shrink-0" aria-hidden="true" />
+              <span className="w-8 h-8 rounded-xl border-2 border-[#241c47] bg-[#ffd23f] flex items-center justify-center shrink-0 shadow-[0_2px_0_#241c47]">
+                <Dna className="w-4 h-4 text-[#241C47]" aria-hidden="true" />
+              </span>
             )}
             <span className="font-extrabold text-sm sm:text-base tracking-tight text-[#241C47] truncate">
               {activeSessionMeta
-                ? <><span className="sm:hidden">Session {activeSessionMeta.id}</span><span className="hidden sm:inline">S{activeSessionMeta.id}: {activeSessionMeta.shortTitle}</span></>
+                ? <>Session {activeSessionMeta.id}</>
                 : 'WOBBLE BASE'}
             </span>
           </div>
 
+          {!activeSessionMeta && isOnline && <div className="hub-connection"><OfflineStatus /></div>}
           {/* Center (Desktop): Classroom Tools */}
           <nav className="hidden lg:flex items-center gap-2" aria-label="Classroom tools">
-            <button
+            <button data-global-codon=""
               type="button"
               onClick={() => {
                 playTapSfx();
                 setCodonTarget(undefined);
                 setCodonOpen(true);
               }}
-              className="min-h-[40px] px-3 rounded-xl border border-[#d4d1df] bg-[#FAF9FF] hover:bg-[#EEF6FF] font-extrabold text-xs text-[#241C47] flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] px-3.5 rounded-xl border-2 border-[#241c47] bg-[#E8F6FF] hover:bg-[#D0ECFF] shadow-[0_2px_0_#241c47] font-extrabold text-xs text-[#241C47] flex items-center gap-1.5 whitespace-nowrap"
             >
-              <Grid className="w-4 h-4 text-[#2FA8FF]" /> Codon Chart
+              <Grid className="w-4 h-4 text-[#0284C7]" /> Codon Chart
             </button>
             <button
               type="button"
@@ -276,9 +287,9 @@ export default function App() {
                 playTapSfx();
                 setLabLogOpen(true);
               }}
-              className="min-h-[40px] px-3 rounded-xl border border-[#d4d1df] bg-[#FAF9FF] hover:bg-[#EEF6FF] font-extrabold text-xs text-[#241C47] flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-[40px] px-3.5 rounded-xl border-2 border-[#241c47] bg-[#E4FBF0] hover:bg-[#C9F7E1] shadow-[0_2px_0_#241c47] font-extrabold text-xs text-[#241C47] flex items-center gap-1.5 whitespace-nowrap"
             >
-              <BookOpen className="w-4 h-4 text-[#22C58B]" /> Lab Log ({store.labNotebook.length})
+              <BookOpen className="w-4 h-4 text-[#0F8F55]" /> Lab Log ({store.labNotebook.length})
             </button>
             <button
               type="button"
@@ -286,10 +297,10 @@ export default function App() {
                 playTapSfx();
                 setSettingsOpen(true);
               }}
-              className={`min-h-[40px] px-3 rounded-xl border border-[#d4d1df] font-extrabold text-xs flex items-center gap-1.5 whitespace-nowrap ${
+              className={`min-h-[40px] px-3.5 rounded-xl border-2 border-[#241c47] shadow-[0_2px_0_#241c47] font-extrabold text-xs flex items-center gap-1.5 whitespace-nowrap ${
                 store.teacherUnlockedAll
                   ? 'bg-[#DCFCE7] text-[#14532D]'
-                  : 'bg-[#FAF9FF] hover:bg-[#FFD23F] text-[#241C47]'
+                  : 'bg-[#FFF5CC] hover:bg-[#FFD23F] text-[#241C47]'
               }`}
             >
               {store.teacherUnlockedAll ? (
@@ -310,7 +321,7 @@ export default function App() {
       </header>
 
       {/* Main Content Area (padded for fixed mobile bottom tab bar) */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-5 pt-4 pb-24 lg:pb-10">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-5 pt-4 pb-24 lg:pb-10 relative z-10">
         {!activeSessionMeta ? (
           <SessionHub
             store={store}
@@ -329,11 +340,15 @@ export default function App() {
               }
             >
               {ActiveSessionComponent && (
+                <ActivityContext.Provider value={{
+                  work: activeSessionId === store.highestCompleted + 1 ? store.checkpoint?.work : undefined,
+                  saveField,
+                }}>
                 <ActiveSessionComponent
                   key={activeSessionMeta.id}
                   session={activeSessionMeta}
                   checkpoint={activeSessionId === store.highestCompleted + 1 ? store.checkpoint : undefined}
-                  onCheckpoint={checkpoint => setStore(prev => ({ ...prev, checkpoint }))}
+                  onCheckpoint={checkpoint => setStore(prev => ({ ...prev, checkpoint: { ...checkpoint, work: prev.checkpoint?.work } }))}
                   nickname={store.nickname}
                   teacherUnlocked={store.teacherUnlockedAll}
                   activeGraphicsMode={deviceProfile.activeMode}
@@ -350,10 +365,13 @@ export default function App() {
                   }}
                   onAddLabEntry={handleAddLabEntry}
                   onUnlockGeneBadge={handleUnlockGeneBadge}
+                  cheerMessage={cheerMsg}
                   onCheer={triggerCheer}
                   onSessionComplete={handleSessionComplete}
+                  onOpenLabLog={() => setLabLogOpen(true)}
                   onBackToHub={backToHub}
                 />
+                </ActivityContext.Provider>
               )}
             </Suspense>
           </div>
@@ -369,6 +387,7 @@ export default function App() {
           <button
             type="button"
             onClick={backToHub}
+            aria-current={activeSessionId === null ? "page" : undefined}
             className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
               activeSessionId === null ? 'text-[#D91C79]' : 'text-[#58507A]'
             }`}
@@ -431,6 +450,8 @@ export default function App() {
       />
 
       <LabNotebookSheet
+        key={store.nickname}
+        activeSessionId={activeSessionId}
         open={labLogOpen}
         store={store}
         onAddNote={handleAddLabEntry}
@@ -462,9 +483,10 @@ export default function App() {
             teacherUnlockedAll: teacherDemo && !prev.teacherUnlockedAll,
           }))
         }
-        onSetGraphicsPref={(pref) =>
-          setStore((prev) => ({ ...prev, graphicsPref: pref }))
-        }
+        onSetGraphicsPref={(pref) => {
+          setLessonMode(undefined);
+          setStore((prev) => ({ ...prev, graphicsPref: pref }));
+        }}
         onToggleSfx={() => setStore((prev) => ({ ...prev, sfxOn: !prev.sfxOn }))}
         onToggleNarration={() =>
           setStore((prev) => ({ ...prev, narrationOn: !prev.narrationOn }))
@@ -474,6 +496,7 @@ export default function App() {
           setStore((prev) => ({
             ...prev,
             highestCompleted: 0,
+            extraCompleted: undefined,
             checkpoint: undefined,
             geneBadges: getDefaultGeneBadges(),
             labNotebook: [],

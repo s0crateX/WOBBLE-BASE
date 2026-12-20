@@ -1,113 +1,150 @@
+import { useModelFocus } from '../hooks/useModelFocus';
+import { useActivity, integer, stringValue, flag, list, matches } from '../hooks/useActivity';
 import { GrowingTextarea } from '../components/GrowingTextarea';
 import './anatomy.css';
 import './organization.css';
 import { useState, useEffect, useRef } from 'react';
 import {
   ArrowRight,
+  BookOpen,
+  Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
+  LockKeyhole,
   Maximize2,
   Minimize2,
-  BookOpen,
+  Pause,
+  Play,
   RotateCcw,
-  MessageCircle,
-  Check,
   X,
-  LockKeyhole,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
-import { shuffled, scrambled } from '../lib/shuffle';
+import { scrambled } from '../lib/shuffle';
 import { playSuccessSfx, playErrorSfx, playTapSfx } from '../lib/audio';
 import { useLessonVoice } from '../hooks/useLessonVoice';
 import { LessonVoice, LessonTitle, VoiceSwitch } from '../components/LessonVoice';
 import { useGuidedCheck } from '../components/GuidedCheck';
+import { GENE_EXCERPT, complementDna } from '../lib/genetics';
+import { CellZoom3D } from '../components/CellZoom3D';
 import { ZoomDiagram } from '../components/ZoomDiagram';
-import { PictureCards, cardIntro } from '../components/PictureCards';
+import { CellLevelLabels } from '../components/CellLevelLabels';
 import type { SessionComponentProps } from './types';
 
-const review = [
-  {
-    prompt: 'DNA has the shape of a double helix.',
-    real: true,
-    fact: 'The two strands twist around each other like a spiral staircase.',
-  },
-  {
-    prompt: 'The sides of the DNA ladder are made of nitrogenous bases.',
-    real: false,
-    fact: 'Sugar and phosphate form the sides. Paired bases form the rungs.',
-  },
-  {
-    prompt: 'Adenine pairs with thymine.',
-    real: true,
-    fact: 'Adenine pairs with thymine, and cytosine pairs with guanine.',
-  },
-  { prompt: 'DNA has only one strand.', real: false, fact: 'The double helix has two strands.' },
-  {
-    prompt: 'DNA stores the instructions for traits.',
-    real: true,
-    fact: 'The order of the bases stores genetic information.',
-  },
-];
-const levels = [
+interface ZoomLevelInfo {
+  name: string;
+  accent: string;
+  fitsIn: string;
+  fact: string;
+  detail: string;
+  legend: { label: string; color: string }[];
+}
+
+const coding = GENE_EXCERPT.join('');
+const levels: ZoomLevelInfo[] = [
   {
     name: 'Cell',
-    fact: 'Most human cells contain a full set of genetic instructions. Find the purple nucleus in this animal cell.',
+    accent: '#2FA8FF',
+    fitsIn: 'Animal cell',
+    fact: 'This animal cell has a nucleus, mitochondria, endoplasmic reticulum (ER) and a Golgi apparatus.',
     detail:
-      'The cell is the basic unit of life. Most cells in your body contain a full set of genetic instructions. The outer membrane controls what enters and leaves.',
+      'The outer cell membrane controls what enters and leaves. Mitochondria release energy, ribosomes help build proteins, and the nucleus guards your genetic instructions.',
+    legend: [
+      { label: 'Cell membrane', color: '#38BDF8' },
+      { label: 'Mitochondria', color: '#FB923C' },
+      { label: 'ER & Golgi', color: '#2DD4BF' },
+      { label: 'Nucleus', color: '#8B5CF6' },
+    ],
   },
   {
     name: 'Nucleus',
-    fact: 'The nucleus protects most of the DNA in a human cell. Inside it, DNA is organized into chromosomes.',
+    accent: '#7C5CFF',
+    fitsIn: 'Inside the cell',
+    fact: 'The nucleus protects most of the cell’s DNA inside a porous nuclear envelope.',
     detail:
-      'The nuclear envelope has tiny pores. They allow materials to move between the nucleus and the rest of the cell.',
+      'Nuclear pores let RNA and proteins pass through the envelope. The pink X shows a condensed chromosome so you can follow it into the next view.',
+    legend: [
+      { label: 'Nuclear envelope', color: '#8B5CF6' },
+      { label: 'Nuclear pores', color: '#DDD6FE' },
+      { label: 'Nucleolus', color: '#5B21B6' },
+      { label: 'Chromosomes', color: '#EC4899' },
+    ],
   },
   {
     name: 'Chromosome',
-    fact: 'A chromosome contains DNA wrapped around proteins. Most human body cells have 23 pairs of chromosomes.',
+    accent: '#FF4FA3',
+    fitsIn: 'Inside the nucleus',
+    fact: 'A chromosome is DNA packaged with proteins. This copied chromosome has two sister chromatids joined at the centromere.',
     detail:
-      'A chromosome contains many genes. You usually inherit one chromosome in each pair from each parent. There are 22 pairs of autosomes and one pair of sex chromosomes. The X shows a copied chromosome during cell division.',
+      'Most human body cells have 23 pairs of chromosomes. The familiar X shape appears after DNA is copied and the chromosome condenses for cell division.',
+    legend: [
+      { label: 'Sister chromatids', color: '#EC4899' },
+      { label: 'Centromere', color: '#38BDF8' },
+      { label: 'Telomeres', color: '#FFD23F' },
+      { label: 'G-bands', color: '#831843' },
+    ],
   },
   {
     name: 'DNA',
-    fact: 'DNA wraps around proteins called histones. The order of its four bases stores genetic information.',
+    accent: '#FF8A2B',
+    fitsIn: 'Inside a chromosome',
+    fact: 'Two strands twist into a double helix. Across the middle, A pairs with T and C pairs with G.',
     detail:
-      'DNA stands for deoxyribonucleic acid. The sugar and phosphate backbones twist around base pairs held by hydrogen bonds. Adenine pairs with thymine and cytosine pairs with guanine. DNA from one human body cell would stretch about six feet.',
+      'Each strand has a sugar-phosphate backbone. Hydrogen bonds hold the base pairs together. In chromosomes, DNA wraps around proteins called histones to fit inside the nucleus.',
+    legend: [
+      { label: 'Sugar-phosphate backbone', color: '#7C5CFF' },
+      { label: 'Base pairs (A·T, C·G)', color: '#2FA8FF' },
+      { label: 'Hydrogen bonds', color: '#7DD3FC' },
+    ],
   },
   {
     name: 'Gene',
-    fact: 'A gene is a section of DNA. Many genes contain instructions for making proteins that influence traits.',
+    accent: '#22C58B',
+    fitsIn: 'A section of DNA',
+    fact: 'The green section shows part of a gene. A gene contains instructions for making a functional RNA or protein.',
     detail:
-      'For a protein-coding gene, groups of three bases specify the order of amino acids in a protein. A change in the sequence can affect the protein and a trait. Many traits also depend on the environment.',
+      'Only a few base pairs are shown here. For a protein-coding gene, the cell copies DNA into RNA. A ribosome reads the message in groups of three bases.',
+    legend: [
+      { label: 'Gene region', color: '#22C58B' },
+      { label: 'Surrounding DNA', color: '#94A3B8' },
+    ],
   },
 ];
 
-const starters = [
-  'DNA is important because',
-  'Genes and chromosomes work together to',
-  'Knowing this helps us understand',
-  'I value learning this because',
-];
-const reflection =
-  'Write at least two sentences about why DNA, genes and chromosomes matter to you and how traits pass from parents to offspring.';
-const ladderIntro =
-  'Work in a group of two or three pairs. Arrange and label the five levels from largest to smallest.';
-const hints = [
-  'Start with a whole living unit.',
-  'Which compartment protects chromosomes?',
-  'Find the package made of DNA and proteins.',
-  'Which molecule forms the double helix?',
-  'Which part is a section of that molecule?',
-];
-const processing = [
-  'Which level is biggest? Which is smallest?',
-  'What is inside the nucleus?',
-  'What is a gene part of?',
-  'Which level carries instructions for traits?',
-  'Did you change your order after checking it? What changed?',
-  'Why is it useful to know the order of these levels?',
+const levelSpots = [
+  {
+    name: 'Cell',
+    fact: 'The cell is the outermost living unit containing organelles and the nucleus.',
+  },
+  {
+    name: 'Nucleus',
+    fact: 'The nucleus sits inside the cell and protects the chromosomes.',
+  },
+  {
+    name: 'Chromosome',
+    fact: 'Chromosomes sit inside the nucleus and package long DNA strands.',
+  },
+  {
+    name: 'DNA',
+    fact: 'The enlarged double helix shows DNA from the chromosome.',
+  },
+  {
+    name: 'Gene',
+    fact: 'The green box marks a section of DNA that represents a gene.',
+  },
 ];
 
-type Step = 0 | 1 | 2 | 3 | 4 | 5;
+const hints = [
+  'Start with the whole living unit that holds all organelles.',
+  'Which compartment inside the cell protects chromosomes?',
+  'Find the X-shaped package made of DNA and proteins.',
+  'Which twisted-ladder molecule coils inside a chromosome?',
+  'Which part is a short working section of that DNA molecule?',
+];
+
+const reduced = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+type Step = 0 | 1 | 2 | 3;
 
 function Assignment() {
   return (
@@ -125,69 +162,70 @@ function Assignment() {
     </details>
   );
 }
-function Discuss({ questions }: { questions: string[] }) {
-  return (
-    <details className="discussion">
-      <summary>
-        <MessageCircle size={16} />
-        Discuss together
-      </summary>
-      <ol>
-        {questions.map((q) => (
-          <li key={q}>{q}</li>
-        ))}
-      </ol>
-    </details>
-  );
-}
+
 export function Session2Organization(props: SessionComponentProps) {
-  const { session, narrationOn, onToggleNarration, teacherUnlocked, onAddLabEntry } = props;
+  const {
+    session,
+    activeGraphicsMode,
+    maxDpr,
+    onToggleGraphicsMode,
+    onForceLite2D,
+    narrationOn,
+    onToggleNarration,
+    teacherUnlocked,
+    onAddLabEntry,
+    onCheer,
+  } = props;
+
   const [step, setStep] = useState<Step>(0);
-  const [reviewChoices] = useState(() => review.map(() => shuffled([true, false])));
-  const [item, setItem] = useState(0);
-  const [solved, setSolved] = useState<number[]>([]);
-  const [cardsDone, setCardsDone] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [choices] = useState(() => scrambled(levels.map((_, i) => i)));
-  const [order, setOrder] = useState<number[]>([]);
-  const [checked, setChecked] = useState(false);
-  const [lab, setLab] = useState(false);
-  const [zoom, setZoom] = useState(0);
-  const [visited, setVisited] = useState([0]);
+  const [zoom, setZoom] = useActivity('zoom', 0, integer(4));
+  const [visited, setVisited] = useActivity<number[]>('visited', [0], list(integer(4)));
+  const [paused, setPaused] = useState(reduced);
+  const [resetSignal, setResetSignal] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const expandButton = useModelFocus(expanded);
   const modal = useRef<HTMLDialogElement>(null);
-  const [note, setNote] = useState('');
-  const [saved, setSaved] = useState('');
-  const [paper, setPaper] = useState(false);
-  const voice = useLessonVoice(narrationOn, review[0].prompt);
-  const quiz = useGuidedCheck(props, voice, step, setStep, go, <Assignment />);
+
+  // Activity state: Part 1 (Arrange) & Part 2 (Label)
+  const labelTab = useRef<HTMLButtonElement>(null);
+  const [activityPart, setActivityPart] = useActivity<'arrange' | 'label'>(
+    'activityPart',
+    'arrange',
+    (v): v is 'arrange' | 'label' => v === 'arrange' || v === 'label',
+  );
+  const [choices] = useState(() => scrambled(levels.map((_, i) => i)));
+  const [order, setOrder] = useActivity<number[]>('order', [], list(integer(4)));
+  const [checked, setChecked] = useActivity('checked', false, flag);
+
+  const [labelOrder] = useState(() => scrambled(levelSpots.map((_, i) => i + 1)));
+  const [marker, setMarker] = useState<number | null>(null);
+  const [matched, setMatched] = useActivity<Record<number, boolean>>('matched', {}, matches);
+  const [note, setNote] = useActivity('note', '', stringValue);
+  const [saved, setSaved] = useActivity('saved', '', stringValue);
+
+  const voice = useLessonVoice(narrationOn, levels[zoom].fact);
   const guide = <LessonVoice voice={voice} on={narrationOn} />;
-  const current = review[item];
-  const done = solved.includes(item);
-  const complete = solved.length === 5;
+
+  const is3D = activeGraphicsMode === '3d';
   const level = levels[zoom];
-  const right = checked && order.length === 5 && order.every((id, i) => id === i);
-  const sentences = note
-    .trim()
-    .split(/[.!?。！？]+|\n+/)
-    .filter(
-      (part) => part.trim().split(/\s+/).length >= 2 && !starters.includes(part.trim()),
-    ).length;
-  const recorded = !!saved && saved === note.trim();
-  const maxStep = Math.max(props.checkpoint?.unlocked ?? 0, teacherUnlocked
-    ? 4
-    : !complete
-      ? 0
-      : !cardsDone
-        ? 1
-        : !right || visited.length !== 5
-          ? 2
-          : !recorded && !paper
-            ? 3
-            : 4);
+  const allZoomed = visited.length === levels.length;
+
+  const arrangeDone = checked && order.length === 5 && order.every((id, i) => id === i);
+  const labelCount = Object.keys(matched).length;
+  const labelDone = labelCount === 5;
+  const activityComplete = arrangeDone && labelDone;
+
+  const maxStep = Math.max(
+    props.checkpoint?.unlocked ?? 0,
+    teacherUnlocked ? 2 : !allZoomed ? 0 : !activityComplete ? 1 : 2,
+  );
+
+  const quiz = useGuidedCheck(props, voice, step, setStep, go, <Assignment />);
+
   useEffect(() => {
     if (!expanded) return;
-    const el = modal.current!;
+    const el = modal.current;
+    if (!el) return;
     const overflow = document.body.style.overflow;
     el.showModal();
     document.body.style.overflow = 'hidden';
@@ -196,414 +234,494 @@ export function Session2Organization(props: SessionComponentProps) {
       document.body.style.overflow = overflow;
     };
   }, [expanded]);
-  function go(next: Exclude<Step, 5>) {
-    if (next === step || busy || next > maxStep) return;
-    if (step === 5) quiz.resetScore();
+
+  function visitLevel(i: number) {
+    if (i < 0 || i >= levels.length) return;
+    if (Math.abs(i - zoom) !== 1) return;
+    playTapSfx();
+    setZoom(i);
+    setResetSignal((n) => n + 1);
+    const isNew = !visited.includes(i);
+    const nextVisited = isNew ? [...visited, i] : visited;
+    if (isNew) {
+      setVisited(nextVisited);
+      if (nextVisited.length === levels.length) {
+        onCheer('All 5 levels explored!');
+      } else {
+        onCheer(`Zoomed into ${levels[i].name}!`);
+      }
+    }
+    voice.read(levels[i].fact);
+  }
+
+  function go(next: 0 | 1 | 2) {
+    if (next === step || (!teacherUnlocked && next > maxStep)) return;
+    if (step === 3) quiz.resetScore();
     setStep(next);
+    setMarker(null);
     voice.read(
       [
-        done ? current.fact : current.prompt,
-        cardsDone
-          ? 'How are the five words connected? Which structures hold the instructions for traits? Why?'
-          : cardIntro,
-        lab ? level.fact : ladderIntro,
-        reflection,
+        level.fact,
+        activityPart === 'arrange'
+          ? 'Arrange the five levels from largest to smallest.'
+          : labelDone
+            ? 'All five labels are in place. Review the diagram.'
+            : 'Tap a numbered circle, then choose its label.',
         quiz.prompt,
       ][next],
     );
     window.scrollTo(0, 0);
   }
-  function showStatement(i: number) {
-    setItem(i);
-    voice.read(solved.includes(i) ? review[i].fact : review[i].prompt);
-  }
-  function answer(value: boolean) {
-    if (done) return;
-    if (value !== current.real) {
-      playErrorSfx();
-      voice.read('Try again. ' + current.fact);
-      return;
-    }
-    playSuccessSfx();
-    setSolved((prev) => [...prev, item]);
-    voice.read('Correct! ' + current.fact);
-  }
-  function visit(i: number) {
-    playTapSfx();
-    setZoom(i);
-    setVisited((prev) => (prev.includes(i) ? prev : [...prev, i]));
-    voice.read(levels[i].fact);
-  }
+
   function changeOrder(next: number[]) {
+    playTapSfx();
     setOrder(next);
     setChecked(false);
     voice.read(
       next.length === 5
-        ? 'Check your ladder. Tap a label to remove it if you want to make a change.'
+        ? 'Check your order. Tap any placed item to change it.'
         : next.length
           ? levels[next[next.length - 1]].name + '. Choose the next level.'
-          : ladderIntro,
+          : 'Arrange the five levels from largest to smallest.',
     );
   }
-  function check() {
+
+  function checkArrange() {
     const wrong = order.findIndex((id, i) => id !== i);
     setChecked(true);
     if (wrong === -1) {
       playSuccessSfx();
+      onCheer('Perfect order!');
+      requestAnimationFrame(() => labelTab.current?.focus());
       voice.read(
-        'Correct! A cell contains a nucleus. Inside are chromosomes made of DNA and proteins. Genes are sections of DNA.',
+        'Correct! Cell contains a nucleus, which holds chromosomes made of DNA, and genes are segments of DNA. Select Label to continue.',
       );
     } else {
       playErrorSfx();
-      voice.read('Check level ' + (wrong + 1) + '. ' + hints[wrong] + ' Tap a label to remove it.');
+      voice.read('Check level ' + (wrong + 1) + '. ' + hints[wrong] + ' Tap a label to adjust it.');
     }
   }
-  function save() {
-    if (sentences < 2 || recorded) return;
+
+  function matchSpot(n: number) {
+    if (marker === null) {
+      voice.read('Tap a numbered circle on the diagram first.');
+      return;
+    }
+    if (n !== marker) {
+      playErrorSfx();
+      voice.read('Look closely at number ' + marker + '. ' + levelSpots[marker - 1].fact);
+      return;
+    }
+    playSuccessSfx();
+    const nextCount = labelCount + 1;
+    setMatched((prev) => ({ ...prev, [n]: true }));
+    setMarker(null);
+    onCheer(nextCount === 5 ? 'All 5 levels labeled!' : `Labeled ${levelSpots[n - 1].name}!`);
+    voice.read(
+      'Correct! ' +
+        levelSpots[n - 1].name +
+        '. ' +
+        levelSpots[n - 1].fact +
+        (nextCount === 5 ? ' All five levels are labeled. Continue to the check!' : ''),
+    );
+  }
+
+  function saveNote() {
+    if (!note.trim() || saved === note.trim()) return;
     onAddLabEntry({
       sessionId: 2,
       sessionTitle: session.title,
-      title: 'Gene-ius Thoughts',
+      title: 'Cell → Gene organization notes',
       traitOrEffect: note.trim(),
     });
     setSaved(note.trim());
     playSuccessSfx();
-    voice.read('Your reflection is saved in the Lab Log.');
+    onCheer('Saved to Lab Log!');
+    voice.read('Your note is saved in the Lab Log.');
   }
-  const viewer = (
+
+  const simulationView = (
     <>
-      <div className="scope-view">
-        <div className="scope-title">
-          <h2>{level.name}</h2>
-          <span>{visited.length} of 5 explored</span>
+      <div className="model-surface">
+        <div className="model-bar">
+          <strong className="org-current">
+            <small>Level {zoom + 1} of 5</small>
+            {level.name}
+          </strong>
+          <div className="model-mode" role="group" aria-label="Simulation graphics mode">
+            {(['lite2d', '3d'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={activeGraphicsMode === mode}
+                onClick={() => {
+                  if (activeGraphicsMode !== mode) onToggleGraphicsMode();
+                }}
+              >
+                {mode === '3d' ? '3D' : '2D'}
+              </button>
+            ))}
+          </div>
+          {is3D && (
+            <button
+              type="button"
+              onClick={() => setPaused(!paused)}
+              aria-label={paused ? 'Play rotation' : 'Pause rotation'}
+            >
+              {paused ? <Play /> : <Pause />}
+              <span className="hidden sm:inline">{paused ? 'Play' : 'Pause'}</span>
+            </button>
+          )}
           <button
-            aria-label={expanded ? 'Exit fullscreen' : 'Fullscreen model'}
+            type="button"
+            ref={expandButton}
+            aria-label={expanded ? 'Exit fullscreen' : 'Fullscreen simulation'}
             onClick={() => setExpanded(!expanded)}
           >
-            {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            {expanded ? <Minimize2 /> : <Maximize2 />}
           </button>
         </div>
-        <ZoomDiagram zoomIdx={zoom} level={level} />
-        <div className="scope-range">
-          <button aria-label="Zoom out" disabled={!zoom} onClick={() => visit(zoom - 1)}>
-            <ChevronLeft />
-          </button>
-          <input
-            type="range"
-            aria-label="Zoom level"
-            aria-valuetext={level.name}
-            min="0"
-            max="4"
-            value={zoom}
-            onChange={(e) => visit(+e.target.value)}
-          />
-          <button aria-label="Zoom in" disabled={zoom === 4} onClick={() => visit(zoom + 1)}>
-            <ChevronRight />
-          </button>
+
+        <div className="cell-zoom-stage relative">
+          {is3D ? (
+            <CellZoom3D
+              zoomLevel={zoom}
+              paused={paused}
+              maxDpr={maxDpr}
+              resetSignal={resetSignal}
+              onContextLost={onForceLite2D}
+            />
+          ) : (
+            <ZoomDiagram zoomIdx={zoom} level={level} />
+          )}
+          {is3D && (
+            <div aria-hidden className="absolute inset-y-0 right-0 w-7 touch-pan-y lg:hidden" />
+          )}
+        </div>
+
+        <div className="cell-zoom-controls">
+          {zoom > 0 && (
+            <button
+              className="cell-zoom-btn"
+              aria-label={'Zoom out to ' + levels[zoom - 1].name}
+              onClick={() => visitLevel(zoom - 1)}
+            >
+              <ZoomOut size={16} /> {levels[zoom - 1].name}
+            </button>
+          )}
+          {zoom < 4 ? (
+            <button
+              className="cell-zoom-btn primary"
+              aria-label={'Zoom in to ' + levels[zoom + 1].name}
+              onClick={() => visitLevel(zoom + 1)}
+            >
+              <ZoomIn size={16} /> {zoom === 0 && 'Zoom in to '}
+              {levels[zoom + 1].name}
+            </button>
+          ) : (
+            (allZoomed || teacherUnlocked) && (
+              <button
+                className="cell-zoom-btn primary"
+                onClick={() => {
+                  setExpanded(false);
+                  go(1);
+                }}
+              >
+                Activity <ArrowRight size={16} />
+              </button>
+            )
+          )}
         </div>
       </div>
+
       <div className="lesson-stack">
-        <div className="scope-tabs">
-          {levels.map((l, i) => (
-            <button
-              key={l.name}
-              aria-pressed={zoom === i}
-              data-visited={visited.includes(i)}
-              onClick={() => visit(i)}
-            >
-              {l.name}
-            </button>
-          ))}
-        </div>
-        {guide}
-        <div className="lesson-panel">
+        <div className="cell-level-card" style={{ borderColor: level.accent }}>
+          <div className="cell-level-top">
+            <h3>{level.fitsIn}</h3>
+            <span className="cell-progress-pill">
+              {visited.length}/5{' '}
+              {!teacherUnlocked && maxStep === 0 ? 'to unlock Activity' : 'viewed'}
+            </span>
+          </div>
+          <ol className="cell-progress" aria-label="Zoom progress">
+            {levels.map((item, i) => (
+              <li
+                key={item.name}
+                aria-current={zoom === i ? 'step' : undefined}
+                data-visited={visited.includes(i)}
+              >
+                <span className="sr-only">
+                  {item.name}
+                  {visited.includes(i) ? ', viewed' : ''}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {guide}
+          {zoom === 4 && is3D && (
+            <div className="gene-excerpt" aria-label="Highlighted base pairs">
+              <span>5&prime; {coding} 3&prime;</span>
+              <span>3&prime; {complementDna(coding)} 5&prime;</span>
+            </div>
+          )}
+          <div className="cell-legend-chips" aria-label={`Parts visible in ${level.name}`}>
+            {level.legend.map((item) => (
+              <span key={item.label} className="cell-legend-chip">
+                <i style={{ backgroundColor: item.color }} aria-hidden="true" />
+                {item.label}
+              </span>
+            ))}
+          </div>
           <details key={zoom} className="discussion">
-            <summary>Look closer</summary>
+            <summary>How it works</summary>
             <p>{level.detail}</p>
-            <p>These illustrations are not drawn to scale.</p>
           </details>
         </div>
-        {!expanded && (visited.length === 5 || teacherUnlocked) && (
-          <button className="lesson-next" onClick={() => go(3)}>
-            Write your reflection <ArrowRight />
-          </button>
-        )}
       </div>
     </>
   );
 
   return (
-    <div className="anatomy organization">
+    <div className="anatomy organization org-levels">
       <div className="flex items-center justify-between gap-2">
-        <LessonTitle lesson={props} />
+        <LessonTitle lesson={{ ...props, cheerMessage: null }} />
         <VoiceSwitch on={narrationOn} toggle={onToggleNarration} />
       </div>
+
       <nav aria-label="Lesson activities" className="org-progress">
-        {[...session.stepLabels, 'Match'].map((name, i) => (
-          <button
-            key={name}
-            aria-label={name}
-            disabled={busy || i > maxStep}
-            aria-current={Math.min(step, 4) === i ? 'step' : undefined}
-            onClick={() => go(i as Exclude<Step, 5>)}
-          >
-            {i > maxStep ? (
-              <LockKeyhole size={12} />
-            ) : i < step ? (
-              <CheckCircle2 size={14} />
-            ) : (
-              <b>{i + 1}</b>
-            )}
-            {name}
-          </button>
-        ))}
-      </nav>
-      {step === 0 && (
-        <section className="lesson-panel org-sheet">
-          <div className="lesson-heading">
-            <h2>Reyal or DNAtotoo?</h2>
-            <span>{solved.length} of 5 solved</span>
-          </div>
-          <p>
-            Listen to the statement. When your teacher says “Go!”, call out your answer, then tap
-            it.
-          </p>
-          <div className="review-steps">
-            {review.map((q, i) => (
-              <button
-                key={i}
-                aria-label={'Statement ' + (i + 1)}
-                aria-pressed={item === i}
-                onClick={() => showStatement(i)}
-              >
-                {solved.includes(i) ? <CheckCircle2 size={16} /> : i + 1}
-              </button>
-            ))}
-          </div>
-          <div className="statement">
-            <svg viewBox="0 0 300 86" aria-hidden="true">
-              {Array.from({ length: 23 }, (_, i) => {
-                const x = 18 + i * 12;
-                const h = 27 * Math.cos((i * Math.PI) / 7);
-                return (
-                  <path
-                    key={i}
-                    d={'M' + x + ' ' + (43 - h) + 'v' + h * 2}
-                    stroke={['#36b8f5', '#ffbd28', '#f657a2', '#19bb91'][i % 4]}
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                  />
-                );
-              })}
-              {[1, -1].map((sign) => (
-                <polyline
-                  key={sign}
-                  points={Array.from(
-                    { length: 133 },
-                    (_, i) => 18 + i * 2 + ',' + (43 + sign * 27 * Math.cos((i * Math.PI) / 42)),
-                  ).join(' ')}
-                  stroke={sign === 1 ? '#714bdf' : '#342577'}
-                  strokeWidth="7"
-                  strokeLinecap="round"
-                  fill="none"
-                />
-              ))}
-            </svg>
-            {voice.caption !== current.prompt && <strong>{current.prompt}</strong>}
-            {guide}
-          </div>
-          <div className="review-votes">
-            {reviewChoices[item].map((v) => (
-              <button
-                key={String(v)}
-                disabled={done}
-                data-answer={v}
-                data-right={done && current.real === v}
-                onClick={() => answer(v)}
-              >
-                <span>
-                  {v ? 'REYAL' : 'DNAtotoo'}
-                  <small>{v ? 'True' : 'False'}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-          {done && !complete && (
+        {session.stepLabels.map((name, i) => {
+          const locked = !teacherUnlocked && i > maxStep;
+          const completed = step === 3 || (i === 0 && allZoomed) || (i === 1 && activityComplete);
+          return (
             <button
-              className="lesson-next"
-              onClick={() => showStatement(review.findIndex((_, i) => !solved.includes(i)))}
+              key={name}
+              aria-label={name}
+              disabled={locked}
+              data-done={completed && Math.min(step, 2) !== i}
+              aria-current={Math.min(step, 2) === i ? 'step' : undefined}
+              onClick={() => go(i as 0 | 1 | 2)}
             >
-              Next statement <ArrowRight />
+              {locked ? (
+                <LockKeyhole size={13} />
+              ) : completed ? (
+                <CheckCircle2 size={14} />
+              ) : (
+                <b>{i + 1}</b>
+              )}
+              {name}
             </button>
-          )}
-          {complete && (
-            <button className="lesson-next" onClick={() => go(1)}>
-              Pick My Card! <ArrowRight />
-            </button>
-          )}
-          <Discuss
-            questions={[
-              'What are the parts of a DNA molecule?',
-              'What does DNA do inside a living thing?',
-            ]}
-          />
-        </section>
-      )}
-      <div hidden={step !== 1}>
-        <PictureCards
-          voice={voice}
-          on={narrationOn}
-          completed={() => setCardsDone(true)}
-          next={() => go(2)}
-          busy={setBusy}
-        />
-      </div>
-      {step === 2 &&
-        (!lab ? (
-          <section className="lesson-panel org-sheet">
-            <div className="lesson-heading">
-              <h2>The Ladder of Life</h2>
-              <span>{order.length} of 5 placed</span>
-            </div>
-            {guide}
-            <ol className="ladder">
-              {levels.map((_, i) => {
-                const id = order[i];
-                return (
-                  <li
-                    key={i}
-                    aria-current={order.length === i ? 'step' : undefined}
-                    data-wrong={checked && id !== i}
-                  >
-                    <b>{i + 1}</b>
-                    {id == null ? (
-                      <span>{i === 0 ? 'Largest' : i === 4 ? 'Smallest' : 'Choose a label'}</span>
-                    ) : (
-                      <button
-                        disabled={right}
-                        onClick={() => changeOrder(order.filter((n) => n !== id))}
-                      >
-                        {levels[id].name}
-                        {right ? <CheckCircle2 size={16} /> : <X size={15} />}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-            {!right && (
-              <div className="lesson-choices">
-                {choices.map((i) => (
-                  <button
-                    key={i}
-                    disabled={order.includes(i)}
-                    onClick={() => changeOrder([...order, i])}
-                  >
-                    {levels[i].name}
-                  </button>
-                ))}
-                <button onClick={() => changeOrder([])} disabled={!order.length}>
-                  <RotateCcw size={14} />
-                  Reset
-                </button>
-              </div>
-            )}
-            {order.length === 5 && !right && (
-              <button className="lesson-next" onClick={check}>
-                Check order <Check />
-              </button>
-            )}
-            {(right || teacherUnlocked) && (
-              <>
-                <Discuss questions={processing} />
-                <button
-                  className="lesson-next"
-                  onClick={() => {
-                    setLab(true);
-                    visit(zoom);
-                    window.scrollTo(0, 0);
-                  }}
-                >
-                  Explore in Zoom Lab <ArrowRight />
-                </button>
-              </>
-            )}
-          </section>
-        ) : expanded ? (
+          );
+        })}
+      </nav>
+
+      {step === 0 &&
+        (expanded ? (
           <dialog
             ref={modal}
-            className="scope-modal"
-            aria-label="Expanded Zoom Lab"
+            className="model-full"
+            aria-label="Expanded Cell to Gene Simulation"
             onCancel={() => setExpanded(false)}
           >
-            <div className="lesson-columns">{viewer}</div>
+            <div className="lesson-columns explorer">{simulationView}</div>
           </dialog>
         ) : (
-          <>
-            <div className="lesson-columns">{viewer}</div>
+          <div className="lesson-columns explorer">{simulationView}</div>
+        ))}
+
+      {step === 1 && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>Arrange &amp; Label</h2>
+            <span>
+              {activityPart === 'arrange' ? order.length + '/5 placed' : labelCount + '/5 labeled'}
+            </span>
+          </div>
+
+          <div
+            className="cell-activity-tabs"
+            role="tablist"
+            aria-label="Activity parts"
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const tabs =
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled');
+              const next =
+                event.key === 'Home'
+                  ? tabs[0]
+                  : event.key === 'End'
+                    ? tabs[tabs.length - 1]
+                    : Array.from(tabs).find((tab) => tab !== event.target);
+              next?.focus();
+              next?.click();
+            }}
+          >
             <button
-              className="quiet"
+              type="button"
+              role="tab"
+              aria-selected={activityPart === 'arrange'}
+              data-done={arrangeDone}
               onClick={() => {
-                setLab(false);
-                voice.read(ladderIntro);
+                setActivityPart('arrange');
+                voice.read('Arrange the five levels from largest to smallest.');
               }}
             >
-              <ChevronLeft size={15} />
-              Back to ladder
+              {arrangeDone && <CheckCircle2 size={14} />}
+              1. Arrange
             </button>
-          </>
-        ))}
-      {step === 3 && (
-        <section className="lesson-panel org-sheet">
-          <h2>Gene-ius Thoughts</h2>
-          {guide}
-          <details className="discussion">
-            <summary>Use a sentence starter</summary>
-            <div className="lesson-choices single">
-              {starters.map((text) => (
-                <button
-                  key={text}
-                  onClick={() => {
-                    setNote((prev) => (prev.trim() ? prev.trim() + '\n' + text + ' ' : text + ' '));
-                    setPaper(false);
-                    voice.read(text);
-                    document.getElementById('org-note')?.focus();
-                  }}
-                >
-                  {text}…
-                </button>
-              ))}
-            </div>
-          </details>
-          <GrowingTextarea
-            id="org-note"
-            aria-label="Your reflection"
-            placeholder="Write your two sentences here…"
-            value={note}
-            rows={5}
-            onChange={(e) => {
-              setNote(e.target.value);
-              setPaper(false);
-            }}
-          />
-          <small>
-            {Math.min(sentences, 2)} of 2 sentences · End each with punctuation or a new line.
-          </small>
-          <button className="save-note" disabled={recorded || sentences < 2} onClick={save}>
-            <BookOpen size={16} />
-            {recorded ? 'Saved to Lab Log' : 'Save to Lab Log'}
-          </button>
-          <label className="practice">
-            <input type="checkbox" checked={paper} onChange={(e) => setPaper(e.target.checked)} />I
-            wrote at least two sentences in my notebook.
-          </label>
-          {(recorded || paper || teacherUnlocked) && (
-            <button className="lesson-next" onClick={() => go(4)}>
-              Match It Up! <ArrowRight />
+            <button
+              type="button"
+              role="tab"
+              ref={labelTab}
+              aria-selected={activityPart === 'label'}
+              data-done={labelDone}
+              disabled={!arrangeDone && !teacherUnlocked}
+              onClick={() => {
+                setActivityPart('label');
+                voice.read(
+                  labelDone
+                    ? 'All five labels are in place. Review the diagram.'
+                    : 'Tap a numbered circle, then choose its label.',
+                );
+              }}
+            >
+              {!arrangeDone && !teacherUnlocked ? (
+                <LockKeyhole size={13} />
+              ) : labelDone ? (
+                <CheckCircle2 size={14} />
+              ) : null}
+              2. Label
             </button>
+          </div>
+
+          {activityPart === 'arrange' ? (
+            <>
+              {guide}
+              <ol className="ladder">
+                {levels.map((_, i) => {
+                  const id = order[i];
+                  return (
+                    <li
+                      key={i}
+                      aria-current={order.length === i ? 'step' : undefined}
+                      data-wrong={checked && id !== i}
+                    >
+                      <b>{i + 1}</b>
+                      {id == null ? (
+                        <span>
+                          {i === 0
+                            ? 'Largest'
+                            : i === 4
+                              ? 'Smallest'
+                              : order.length === i
+                                ? 'Choose a level'
+                                : '—'}
+                        </span>
+                      ) : (
+                        <button
+                          aria-label={arrangeDone ? levels[id].name : 'Remove ' + levels[id].name}
+                          disabled={arrangeDone}
+                          onClick={() => changeOrder(order.filter((n) => n !== id))}
+                        >
+                          {levels[id].name}
+                          {arrangeDone ? <CheckCircle2 size={16} /> : <X size={15} />}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {!arrangeDone && (
+                <div className={order.length === 5 ? 'org-actions' : 'lesson-choices org-bank'}>
+                  {order.length < 5 &&
+                    choices.map((i) => (
+                      <button
+                        key={i}
+                        disabled={order.includes(i)}
+                        onClick={() => changeOrder([...order, i])}
+                      >
+                        {levels[i].name}
+                      </button>
+                    ))}
+                  <button
+                    className="org-reset"
+                    onClick={() => changeOrder([])}
+                    disabled={!order.length}
+                  >
+                    <RotateCcw size={14} />
+                    Reset
+                  </button>
+                  {order.length === 5 && (
+                    <button className="lesson-next" onClick={checkArrange}>
+                      Check order <Check />
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              {guide}
+              <div className="lesson-columns org-match" data-complete={labelDone}>
+                <div className="puzzle-scene">
+                  <CellLevelLabels
+                    levels={levelSpots}
+                    matched={matched}
+                    selectedHotspot={marker}
+                    select={(n) => {
+                      playTapSfx();
+                      setMarker(n);
+                      voice.read('Number ' + n + ' selected. Which level does the line point to?');
+                    }}
+                  />
+                </div>
+                {!labelDone && (
+                  <div className="lesson-choices org-labels">
+                    {labelOrder.map((n) => (
+                      <button key={n} disabled={matched[n]} onClick={() => matchSpot(n)}>
+                        {matched[n] && <CheckCircle2 size={16} />}
+                        {levelSpots[n - 1].name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {(activityComplete || teacherUnlocked) && (
+                <>
+                  <details className="discussion">
+                    <summary>Lab Log reflection (optional)</summary>
+                    <div className="space-y-2 pt-2">
+                      <GrowingTextarea
+                        id="org-note"
+                        aria-label="Optional reflection"
+                        placeholder="How do DNA, genes, and chromosomes fit together inside a cell?"
+                        value={note}
+                        rows={3}
+                        onChange={(e) => setNote(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="save-note"
+                        disabled={!note.trim() || saved === note.trim()}
+                        onClick={saveNote}
+                      >
+                        <BookOpen size={15} />
+                        {saved === note.trim() ? 'Saved to Lab Log' : 'Save note to Lab Log'}
+                      </button>
+                    </div>
+                  </details>
+                  <button className="lesson-next" onClick={() => go(2)}>
+                    Start Check <ArrowRight />
+                  </button>
+                </>
+              )}
+            </>
           )}
         </section>
       )}
+
       {quiz.content}
     </div>
   );

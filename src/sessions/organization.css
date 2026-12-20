@@ -240,34 +240,239 @@
 
 .org-progress {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  background: #ece9fa;
-  padding: 4px;
-  border-radius: var(--radius-panel);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  background: #efeaff;
+  border: 2px solid #2b2350;
+  padding: 6px;
+  border-radius: 20px;
+  box-shadow: 0 4px 0 #e0d6fb;
 }
 .org-progress button {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  gap: 2px;
-  padding: 5px 0;
-  font-weight: 700;
-  font-size: 12px;
-  border-radius: var(--radius-control);
-  color: #514878;
+  gap: 6px;
+  padding: 8px 6px;
+  min-height: 44px;
+  font-weight: 800;
+  font-size: 14px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  color: #463a70;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease;
 }
 .org-progress button:disabled {
-  color: #716b88;
+  color: #7c7495;
+  opacity: 0.72;
+}
+.org-progress button[data-done='true'] {
+  background: #dcfce7;
+  border-color: #22c58b;
+  color: #0e6246;
 }
 .org-progress button[aria-current] {
-  color: white;
-  background: #563bb5;
-  box-shadow: 0 1px 2px #34246714;
+  color: #241c47;
+  background: #ffd23f;
+  border-color: #241c47;
+  box-shadow: 0 3px 0 #241c47;
 }
 .org-progress b {
-  line-height: 14px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px solid #241c47;
+  font-size: 12px;
+  line-height: 1;
+}
+
+/* Session 2: 3D Cell -> Gene Zoom Controls & Legend */
+.organization .lesson-columns.explorer {
+  row-gap: 8px;
+}
+
+/* The dialog contains its own two-column explorer. Only the inner grid
+   should split into columns, including on landscape phones. */
+.organization .model-full[open] {
+  display: block;
+}
+.organization .model-full .model-surface {
+  grid-row: auto;
+}
+@media (min-width: 760px), (orientation: landscape) and (max-height: 540px) {
+  .organization .model-full .lesson-columns.explorer {
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 35vw, 470px);
+  }
+  #root .organization .model-full .cell-zoom-stage {
+    height: max(175px, calc(100dvh - 158px - env(safe-area-inset-bottom)));
+  }
+}
+@media (min-width: 1024px) and (min-height: 541px) {
+  .organization .cell-zoom-stage {
+    height: clamp(280px, calc(100svh - 365px), 540px);
+  }
+}
+.cell-zoom-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+  background: #f7f4ff;
+  border-top: 2px solid #e4dcfb;
+}
+.cell-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 2px solid #241c47;
+  background: #ffffff;
+  color: #241c47;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #241c47;
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cell-zoom-btn.primary {
+  background: #2fa8ff;
+  color: #0e172a;
+}
+.cell-zoom-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #241c47;
+}
+.cell-zoom-btn:disabled {
+  opacity: 0.48;
+  box-shadow: none;
+  background: #efeaff;
+  border-color: #c5bbe3;
+}
+.gene-excerpt {
+  display: grid;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px;
+  background: #171f43;
+  color: #f6f7ff;
+  font: 700 13px/1.35 ui-monospace, monospace;
+  letter-spacing: .13em;
+  border-radius: 12px;
+}
+.gene-excerpt span + span { color: #7ef4d7; }
+.cell-progress {
+  display: flex;
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cell-progress li {
+  flex: 1;
+  height: 5px;
+  background: #e2ddf4;
+  border-radius: 8px;
+}
+.cell-progress li[data-visited='true'] { background: #13a578; }
+.cell-progress li[aria-current='step'] { background: #623ac1; }
+.cell-level-card {
+  background: #ffffff;
+  border: 2px solid #2b2350;
+  border-radius: var(--radius-panel);
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 5px 0 #e6defc;
+}
+.cell-level-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cell-progress-pill {
+  font-size: 12px;
+  font-weight: 800;
+  color: #5137b0;
+}
+.cell-level-card h3 {
+  font-size: 20px;
+  font-weight: 850;
+  color: #241c47;
+}
+.cell-level-card > p {
+  font-size: 14px;
+  line-height: 1.48;
+  color: #362e57;
+}
+.cell-level-card .lesson-caption {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+.cell-legend-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+.cell-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid #d4cbe8;
+  background: #faf9ff;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #241c47;
+}
+.cell-legend-chip i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid #241c47;
+}
+.cell-activity-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cell-activity-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 2px solid #241c47;
+  background: #f6f3ff;
+  color: #241c47;
+  font-size: 13px;
+  font-weight: 800;
+}
+.cell-activity-tabs button[aria-selected='true'] {
+  background: #ffd23f;
+  box-shadow: 0 3px 0 #241c47;
+}
+.cell-activity-tabs button[data-done='true']:not([aria-selected='true']) {
+  background: #dcfce7;
+  border-color: #0f8f55;
+  color: #0e6246;
+}
+.cell-activity-tabs button:disabled {
+  opacity: 0.52;
+  border-color: #c5bbe3;
 }
 .org-sheet,
 .card-game {
@@ -599,9 +804,14 @@
   background: #ffedf3;
   color: #9c2856;
 }
+
 @media (max-width: 360px) {
   .org-progress button {
-    font-size: 11px;
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  .org-progress b {
+    display: none;
   }
   .review-votes button {
     font-size: 13px;
@@ -611,9 +821,6 @@
   }
   .statement {
     padding-inline: 3px;
-  }
-  .picture-card:disabled strong {
-    font-size: 10px;
   }
 }
 @media (min-width: 760px) {
@@ -688,3 +895,145 @@
 @media (orientation:landscape) and (max-height:540px){
   .round { scroll-margin-top: 4px; }
 }
+
+
+
+
+@media (width < 40rem), (orientation: landscape) and (height <= 540px) {
+  .cell-zoom-controls { padding: 7px; gap: 6px; }
+  .cell-zoom-controls .cell-zoom-btn { font-size: 12px; line-height: 1.2; padding: 5px; min-height: 38px; gap: 4px; }
+  .cell-zoom-controls .cell-zoom-btn svg { flex: none; width: 14px; }
+  .cell-zoom-controls .cell-zoom-direction { display: none; }
+  .cell-level-card { padding: 11px; gap: 7px; }
+  .cell-level-card h3 { font-size: 16px; }
+}
+
+/* Session 2 only. Keep level, zoom and explanation in reading order. */
+.org-levels .org-current {
+  display: grid;
+  line-height: 1.25;
+  gap: 1px;
+}
+.org-current small {
+  color: #6246ac;
+  font-size: 11px;
+  font-weight: 650;
+}
+.org-levels .cell-zoom-btn:only-child { grid-column: 1/-1; }
+.org-levels .cell-level-top { flex-wrap: nowrap; }
+.org-levels .cell-progress-pill { flex: none; font-weight: 650; }
+.org-levels .cell-level-top h3 { font-size: 16px; line-height: 1.25; }
+.org-levels .cell-legend-chips {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 6px 12px;
+}
+.org-levels .cell-legend-chip {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-weight: 600;
+  line-height: 1.36;
+}
+.org-levels .cell-legend-chip i { flex: none; }
+main .org-levels .cell-level-card .lesson-caption { padding: 0; }
+.org-levels .cell-activity-tabs {
+  background: #f2effc;
+  border-radius: 13px;
+  padding: 4px;
+  gap: 4px;
+}
+.org-levels .cell-activity-tabs button {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #534287;
+  box-shadow: none;
+}
+.org-levels .cell-activity-tabs button[aria-selected='true'] {
+  background: white;
+  border-color: #b3a3e7;
+  color: #4a2eb2;
+  box-shadow: 0 2px 3px #42209815;
+}
+.org-levels .ladder { gap: 5px; }
+.org-levels .ladder li button { min-height: 40px; }
+main .org-levels .org-sheet .lesson-choices button { justify-content: center; }
+main .org-levels .org-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  font-weight: 700;
+  font-size: 13px;
+  border: 1px solid #d8cfef;
+  background: #f8f6ff;
+  box-shadow: none;
+  color: #584294;
+  gap: 5px;
+}
+.org-levels .org-sheet .lesson-choices svg { margin: 0; }
+.org-levels .assignment { text-align: left; }
+.org-levels .lesson-check h3 { font-size: 15px; line-height: 1.4; }
+.org-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 8px;
+}
+.org-match[data-complete='true'] .puzzle-scene {
+  grid-column: 1/-1;
+  width: 100%;
+  max-width: 520px;
+  justify-self: center;
+}
+main .org-levels .org-match .puzzle-scene { padding: 2px; }
+.org-match .org-labels { align-self: center; }
+.org-match svg [role='button']:focus { outline: none; }
+.org-match svg [role='button']:focus-visible > rect {
+  stroke: #5935b8;
+  stroke-width: 3px;
+}
+.org-labels button:last-child { grid-column: 1/-1; }
+
+@media (width < 760px) {
+  .org-levels > .explorer .cell-zoom-stage {
+    height: clamp(230px,min(38svh,85vw),360px);
+  }
+  main .org-levels .org-match .puzzle-scene svg[role='group'] {
+    max-height: none;
+  }
+  main .org-levels .lesson-panel { padding: 13px; gap: 11px; }
+  main .org-levels .lesson-heading h2 { font-size: 16px; }
+  main .org-levels .lesson-heading span:not(.sr-only) { font-size: 12px; }
+  main .org-levels .lesson-caption p,
+  main .org-levels :is(.discussion,.assignment) {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  main .org-levels .lesson-choices button {
+    min-height: 40px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  main .org-levels .lesson-check .lesson-choices button { min-height: 44px; }
+  main .org-levels .lesson-check progress + .lesson-caption p { font-size: 14px; }
+  main .org-levels .lesson-next { font-size: 14px; min-height: 42px; }
+  .org-levels .cell-level-card { padding: 13px; gap: 10px; }
+  .org-levels .cell-level-top h3 { font-size: 15px; }
+  .org-levels .model-bar .org-current { font-size: 14px; }
+  .org-levels .cell-zoom-controls .cell-zoom-btn { min-height: 40px; font-size: 13px; }
+}
+@media (width < 370px) {
+  .org-levels .model-bar .org-current { font-size: 12px; }
+  .org-levels .model-bar button:last-child { width: 34px; }
+  .org-levels .cell-legend-chips { column-gap: 6px; }
+}
+
+.org-levels .lesson-complete > p.font-bold { text-align: center; }
+.org-levels .lesson-check .lesson-choices.single button:disabled:not([data-result]) {
+  opacity: 1;
+  color: #675f80;
+  box-shadow: none;
+}
+.org-levels .ladder button:not(:disabled) svg { color: #695d85; }

@@ -56,17 +56,17 @@ main:has(.anatomy) {
 .model-options {
   background: white;
   border-radius: var(--radius-panel);
-  box-shadow: 0 1px 2px #241c4706;
-  border: 1px solid #dad6ed;
+  box-shadow: 0 5px 0 #e6defc, 0 8px 18px #241c470d;
+  border: 2px solid #2b2350;
 }
 .lesson-panel,
 .lesson-caption,
 .model-options {
-  padding: 14px;
+  padding: 16px;
 }
 .lesson-panel .lesson-caption {
-  background: #f7f6fd;
-  border: 0;
+  background: #f5f2ff;
+  border: 1.5px solid #dfd7fb;
   box-shadow: none;
   border-radius: var(--radius-control);
   padding: 12px;
@@ -178,14 +178,21 @@ main:has(.anatomy) {
   grid-template-columns: 1fr;
 }
 .lesson-choices button {
-  border: 1px solid #d2cfe1;
+  border: 2px solid #2b2350;
   border-radius: var(--radius-control);
   justify-content: start;
   text-align: left;
   min-height: 52px;
-  padding: 9px 10px;
+  padding: 9px 12px;
   background: white;
+  box-shadow: 0 3px 0 #e4dcfb;
   overflow-wrap: anywhere;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms ease;
+}
+.lesson-choices button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #e4dcfb;
 }
 .lesson-choices i,
 .lesson-choices svg {
@@ -195,36 +202,59 @@ main:has(.anatomy) {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  border: 1px solid #241c4770;
+  border: 1.5px solid #241c47;
 }
 .lesson-choices button[aria-pressed='true'],
 .model-options button[aria-pressed='true'] {
   background: #fff2be;
-  border-color: #b98e14;
+  border-color: #241c47;
+  box-shadow: 0 3px 0 #f4b71a;
 }
 .lesson-choices:not(.single) button:disabled,
 .lesson-choices button[data-result='correct'] {
-  background: #e4f8ef;
-  border-color: #58ac8d;
+  background: #dcfce7;
+  border-color: #0f8f55;
+  box-shadow: 0 3px 0 #22c58b;
   color: #146045;
 }
 .lesson-choices button[data-result='wrong'] {
-  background: #fff1f5;
-  border-color: #cc3878;
+  background: #ffe7ef;
+  border-color: #d4235f;
+  box-shadow: 0 3px 0 #ff4fa3;
   color: #9e164a;
 }
 .lesson-choices b {
-  width: 24px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1.5px solid #241c47;
+  background: #f0edfc;
   flex: none;
-  color: #6341aa;
+  color: #241c47;
+  font-size: 13px;
+  font-weight: 900;
   text-align: center;
 }
+.lesson-choices button[data-letter='A'] b { background: #87d6ff; }
+.lesson-choices button[data-letter='B'] b { background: #ffd23f; }
+.lesson-choices button[data-letter='C'] b { background: #ff9ec9; }
+.lesson-choices button[data-letter='D'] b { background: #6ee7b7; }
 .lesson-next {
-  background: #c7176e;
+  background: #e0237f;
   color: white;
-  padding: 14px;
+  padding: 13px 18px;
+  border: 2px solid #241c47;
   border-radius: var(--radius-control);
+  box-shadow: 0 4px 0 #241c47, 0 6px 14px #241c4718;
   font-size: 15px;
+  font-weight: 850;
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.lesson-next:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #241c47;
 }
 .lesson-next svg {
   width: 19px;
@@ -315,7 +345,8 @@ main:has(.anatomy) {
   overscroll-behavior: contain;
   overflow: auto;
 }
-.model-full .helix-stage {
+.model-full .helix-stage,
+.model-full .cell-zoom-stage {
   height: clamp(270px, calc(100dvh - 295px), 158vw);
 }
 @media (max-width: 1023px) and (orientation: portrait) {
@@ -471,7 +502,8 @@ main:has(.anatomy) {
   .model-full .model-surface {
     grid-row: 1/3;
   }
-  #root .explorer .model-full .helix-stage {
+  #root .explorer .model-full .helix-stage,
+  #root .explorer .model-full .cell-zoom-stage {
     height: calc(100dvh - 70px);
   }
 }
@@ -505,13 +537,13 @@ main:has(.anatomy) {
 @media (width < 40rem), (orientation: landscape) and (height <= 540px) {
   main .anatomy { gap: 8px; }
   main .anatomy > .flex:first-child { gap: 6px; }
-  main .anatomy .org-progress { gap: 3px; padding: 4px; }
+  main .anatomy .org-progress { gap: 5px; padding: 5px; }
   main .anatomy .org-progress button {
-    border-radius: var(--radius-control);
-    min-height: 38px;
-    gap: 1px;
-    padding-block: 3px;
-    font-size: 11px;
+    border-radius: 13px;
+    min-height: 36px;
+    gap: 4px;
+    padding-block: 4px;
+    font-size: 12px;
     line-height: 1.25;
   }
   main .anatomy :is(.lesson-panel,.card-game) {
@@ -519,7 +551,7 @@ main:has(.anatomy) {
     padding: clamp(9px, 2.8vw, 12px);
     gap: 9px;
   }
-  main .anatomy .lesson-panel h2 { font-size: 17px; line-height: 1.22; }
+  main .anatomy .lesson-panel h2 { font-size: 15px; line-height: 1.22; }
   main .anatomy .lesson-heading span { font-size: 11px; }
   main .anatomy :is(.lesson-columns,.lesson-stack) { gap: 9px; }
   main .anatomy .lesson-caption { gap: 6px; padding: 9px 10px; border-radius: var(--radius-control); }
@@ -550,29 +582,29 @@ main:has(.anatomy) {
 @media (width < 40rem) {
   main .anatomy .lesson-panel:is(.lesson-check, .lesson-complete) {
     width: 100%;
-    padding: clamp(14px, 4vw, 20px);
-    gap: 16px;
+    padding: clamp(10px, 3vw, 14px);
+    gap: 11px;
   }
   main .anatomy .lesson-check > progress { margin-top: -6px; }
   main .anatomy :is(.lesson-check, .lesson-complete) .lesson-caption {
-    padding: 14px;
-    gap: 12px;
+    padding: 9px;
+    gap: 6px;
   }
   main .anatomy :is(.lesson-check, .lesson-complete) .lesson-caption p,
   main .anatomy :is(.lesson-check, .lesson-complete) > p {
-    font-size: 14px;
-    line-height: 1.55;
+    font-size: 13px;
+    line-height: 1.45;
   }
   main .anatomy .lesson-check .lesson-caption p { font-weight: 550; }
   main .anatomy .lesson-check .lesson-choices {
-    gap: 10px;
+    gap: 8px;
     grid-template-columns: minmax(0, 1fr);
   }
   main .anatomy .lesson-check .lesson-choices button {
-    min-height: 48px;
-    padding: 10px 12px;
-    gap: 10px;
-    font-size: 14px;
+    min-height: 40px;
+    padding: 6px 9px;
+    gap: 8px;
+    font-size: 13px;
     font-weight: 650;
     line-height: 1.4;
   }
@@ -590,9 +622,9 @@ main:has(.anatomy) {
   }
   .lesson-check .lesson-choices button svg { margin-left: auto; }
   main .anatomy :is(.lesson-check, .lesson-complete) .lesson-next {
-    min-height: 46px;
-    padding: 10px 14px;
-    font-size: 14px;
+    min-height: 40px;
+    padding: 7px 12px;
+    font-size: 13px;
   }
   main .anatomy .lesson-check label { line-height: 1.5; }
   main .anatomy .lesson-check label textarea { min-height: 116px; }
@@ -613,12 +645,24 @@ main:has(.anatomy) {
   main .anatomy .puzzle-scene svg { max-height: 58vw; }
   main .anatomy .puzzle-scene svg[role="group"] { max-height: 96vw; }
   main .anatomy :is(.s6-picture, .benefit-art) { height: clamp(144px, 46vw, 240px); }
-  main .anatomy .s6-deck button { min-height: 46px; }
+  main .anatomy .s6-deck button { min-height: 36px; font-size: 12px; }
   main .anatomy .o-banner { min-height: 148px; }
-  main .anatomy .o-lab { gap: 12px; }
+  main .anatomy .o-lab { gap: 8px; }
   main .anatomy .o-model .o-line { min-height: 32px; }
   main .anatomy :is(.o-model, .rep-diagram, .rep-picture, .b7-scene) {
     margin-inline: -6px;
     width: calc(100% + 12px);
   }
+}
+
+@media (width < 40rem) {
+  main .anatomy .lesson-audio { gap: 4px; }
+  main .anatomy .lesson-audio button { font-size: 12px; padding-inline: 5px; }
+  main .anatomy .lesson-audio button:first-child { padding-inline: 8px; }
+  main .anatomy .lesson-heading { gap: 6px; }
+  main .anatomy .lesson-heading span { line-height: 1.25; text-align: right; }
+}
+@media (width < 360px) {
+  main .anatomy .lesson-audio button { gap: 3px; padding-inline: 4px; }
+  main .anatomy .lesson-audio .voice-wave { display: none; }
 }

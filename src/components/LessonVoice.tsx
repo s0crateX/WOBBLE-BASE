@@ -1,5 +1,8 @@
+import { useLayoutEffect, useRef } from 'react';
+import { WobbleMascot } from './SharedUI';
 import {
   ArrowLeft,
+  BookOpen,
   AudioLines,
   Pause,
   Play,
@@ -14,6 +17,10 @@ import type { SessionComponentProps } from '../sessions/types';
 export type Voice = ReturnType<typeof useLessonVoice>;
 
 export function LessonTitle({ lesson }: { lesson: SessionComponentProps }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <div className="lesson-title flex flex-1 items-center gap-1.5 min-w-0">
       <button
@@ -24,7 +31,29 @@ export function LessonTitle({ lesson }: { lesson: SessionComponentProps }) {
       >
         <ArrowLeft size={19} aria-hidden="true" />
       </button>
-      <h1 className="font-extrabold text-xl sm:text-2xl">{lesson.session.shortTitle}</h1>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className={
+          lesson.cheerMessage
+            ? 'max-lg:sr-only font-extrabold text-xl sm:text-2xl'
+            : 'font-extrabold text-xl sm:text-2xl'
+        }
+      >
+        {lesson.session.shortTitle}
+      </h1>
+      <span role="status" className="lg:hidden text-xs font-extrabold text-[#573bb6]">
+        {lesson.cheerMessage}
+      </span>
+      <button
+        type="button"
+        className="lesson-back lesson-log lg:hidden ml-auto"
+        aria-label="Open Lab Log"
+        title="Lab Log"
+        onClick={lesson.onOpenLabLog}
+      >
+        <BookOpen size={17} aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -59,7 +88,14 @@ export function LessonVoice({
           <span className="text-xs font-bold text-[#6246ac]">{progress}</span>
         </div>
       )}
-      <p aria-live="polite">{caption}</p>
+      <div className="wb-coach">
+        <WobbleMascot
+          size={36}
+          bob={false}
+          mood={caption.startsWith('Correct') ? 'cheer' : 'happy'}
+        />
+        <p aria-live="polite">{caption}</p>
+      </div>
       {on && (
         <>
           {status === 'unavailable' && (

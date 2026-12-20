@@ -1,11 +1,14 @@
+import { useActivity, integer, stringValue, flag, optional } from '../hooks/useActivity';
+import { LabModel } from '../components/LabModel';
 import { GrowingTextarea } from '../components/GrowingTextarea';
 import { useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, LockKeyhole, Save } from 'lucide-react';
 import { LessonVoice, LessonTitle, VoiceSwitch } from '../components/LessonVoice';
+import { describeEdit } from '../lib/wobble';
 import { ZoomDiagram } from '../components/ZoomDiagram';
 import { useGuidedCheck } from '../components/GuidedCheck';
 import { useLessonVoice } from '../hooks/useLessonVoice';
-import { playErrorSfx, playSuccessSfx } from '../lib/audio';
+import { playErrorSfx, playSuccessSfx, playTapSfx } from '../lib/audio';
 import {
   CODON_TABLE,
   dnaTriplets,
@@ -19,15 +22,7 @@ import './anatomy.css';
 import './organization.css';
 import './protein.css';
 
-const levels = ['Cell', 'Nucleus', 'Chromosome', 'DNA', 'Gene'];
-const facts = [
-  'A cell is the basic unit of life. Which compartment protects its chromosomes?',
-  'The nucleus holds structures made of tightly packed DNA and proteins. Find one.',
-  'A chromosome packages a long molecule. What forms the twisted ladder?',
-  'In DNA, A pairs with T and C pairs with G. What do we call the highlighted section?',
-  'A gene is a section of DNA. Its base order can guide protein production. A change may affect a trait or have no visible effect.',
-];
-const pathway = [...levels.slice(2), 'mRNA', 'Protein', 'Trait'];
+const pathway = ['Chromosome', 'DNA', 'Gene', 'mRNA', 'Protein', 'Trait'];
 const clues = [
   'Start with the structure that packages DNA.',
   'Which molecule is packed into a chromosome?',
@@ -48,17 +43,14 @@ const codons = splitCodons(transcribeTemplate(template));
 const amino = codons.map((c) => CODON_TABLE[c].short);
 const solutions = [...codons, ...amino];
 const alternatives = [
-  ['UAC', 'ATG'],
-  ['GGA', 'CCA'],
-  ['CUU', 'GAG'],
-  ['Pro', 'Val'],
-  ['Leu', 'Glu'],
-  ['Gly', 'Arg'],
+  ['UAC', 'ATG', 'AUC'],
+  ['GGA', 'CCA', 'CGU'],
+  ['CUU', 'GAG', 'GUA'],
+  ['Pro', 'Val', 'Trp'],
+  ['Leu', 'Glu', 'Lys'],
+  ['Gly', 'Arg', 'Asp'],
 ];
-const intro = 'Go from largest to smallest. Which level is shown?';
-const predict =
-  'Choose a trait. Draw or write a simple model on paper, then explain your idea in one sentence.';
-const swap = 'Switch roles. Pick one DNA base to replace, then run the model again.';
+const swap = 'Choose a trait, then replace one DNA base to compare the two runs.';
 const summary =
   'Proteins help traits develop. Several genes and the environment can influence the same trait.';
 
@@ -115,28 +107,34 @@ function TraitArt({ id, changed = false }: { id: number; changed?: boolean }) {
 
 function Trail({ labels, count }: { labels: string[]; count: number }) {
   return (
-    <ol className="protein-trail" aria-label="Your sequence">
-      {labels.map((l, i) => (
-        <li key={l} aria-current={i === count ? 'step' : undefined}>
-          {i < count ? l : i + 1}
-        </li>
+    <ol className="protein-trail" aria-live="polite" aria-label="Your sequence">
+      {labels.slice(0, count).map((l) => (
+        <li key={l}>{l}</li>
       ))}
     </ol>
   );
 }
 
-function Results({ dna, trait }: { dna: string; trait: number }) {
+function Results({ dna, trait, showArt }: { dna: string; trait: number; showArt: boolean }) {
   const rna = splitCodons(transcribeTemplate(dna));
   const lost = rna[0] !== 'AUG';
   const chain = lost ? [] : translateMrna(rna.join('')).proteinChain;
+  const group = rna.findIndex((c, i) => c !== codons[i]);
   const changed = chain.join() !== amino.join();
   const rows = [
-    ['DNA 3′ → 5′', triplets.join(' '), dnaTriplets(dna).join(' ')],
-    ['mRNA 5′ → 3′', codons.join(' '), rna.join(' ')],
+    ['DNA 3′\u00a0→\u00a05′', triplets.join(' '), dnaTriplets(dna).join(' ')],
+    ['mRNA 5′\u00a0→\u00a03′', codons.join(' '), rna.join(' ')],
     ['Chain', amino.join(' · '), lost ? 'No start' : chain.join(' · ')],
   ];
   return (
     <>
+      {group >= 0 && (
+        <p className="lab-delta">
+          Codon {group + 1} · {codons[group]} → {rna[group]}
+          <br />
+          {lost ? 'Start signal lost' : amino[group] + ' → ' + CODON_TABLE[rna[group]].short}
+        </p>
+      )}
       <table className="protein-results" aria-label="Recording table">
         <thead>
           <tr>
@@ -157,14 +155,14 @@ function Results({ dna, trait }: { dna: string; trait: number }) {
             <th scope="row">{traits[trait]}</th>
             {[false, changed].map((diff, i) => (
               <td key={i}>
-                <TraitArt id={trait} changed={diff} />
+                {showArt && <TraitArt id={trait} changed={diff} />}
                 {examples[trait][Number(diff)]}
               </td>
             ))}
           </tr>
         </tbody>
       </table>
-      <p>
+      <p className="protein-outcome">
         {lost
           ? 'The start codon is missing, so this chain cannot start here.'
           : chain.includes('STOP')
@@ -180,33 +178,37 @@ function Results({ dna, trait }: { dna: string; trait: number }) {
 }
 
 export function Session3Protein(props: SessionComponentProps) {
-  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked } = props;
+  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked, onCheer } =
+    props;
   const [step, setStep] = useState(0);
-  const [review, setReview] = useState(0);
-  const [trait, setTrait] = useState(0);
-  const [ideas, setIdeas] = useState(['', '', '']);
-  const idea = ideas[trait];
-  const [started, setStarted] = useState(false);
-  const [round, setRound] = useState(0);
-  const [position, setPosition] = useState<number | null>(null);
-  const [replacement, setReplacement] = useState('');
-  const [ran, setRan] = useState(false);
-  const [saved, setSaved] = useState('');
-  const [linked, setLinked] = useState(0);
-  const [note, setNote] = useState('');
-  const [bank] = useState(() => scrambled(levels));
+  const [trait, setTrait] = useActivity('trait', 0, integer(2));
+  const [round, setRound] = useActivity('round', 0, integer(6));
+  const [position, setPosition] = useActivity<number | null>(
+    'position',
+    null,
+    optional(integer(8)),
+  );
+  const [replacement, setReplacement] = useActivity('replacement', '', stringValue);
+  const [ran, setRan] = useActivity('ran', false, flag);
+  const [saved, setSaved] = useActivity('saved', '', stringValue);
+  const [linked, setLinked] = useActivity('linked', 0, integer(6));
+  const [note, setNote] = useActivity('note', '', stringValue);
   const [tiles] = useState(() => scrambled(pathway));
   const [bases] = useState(() => shuffled(['A', 'C', 'G', 'T']));
   const [questions] = useState(() => {
     let last = -1;
     return solutions.map((correct, i) => {
       const choices = shuffled(alternatives[i]);
-      last = shuffled([0, 1, 2]).find((n) => n !== last)!;
+      last = shuffled([0, 1, 2, 3]).find((n) => n !== last)!;
       choices.splice(last, 0, correct);
       return choices;
     });
   });
-  const voice = useLessonVoice(narrationOn, intro);
+
+  const voice = useLessonVoice(
+    narrationOn,
+    round < 6 ? challenge(round) : ran ? 'Compare your two runs.' : swap,
+  );
   const guide = <LessonVoice voice={voice} on={narrationOn} />;
   const quiz = useGuidedCheck(
     props,
@@ -222,6 +224,7 @@ export function Session3Protein(props: SessionComponentProps) {
       </p>
     </details>,
   );
+
   const dna =
     position === null || !replacement
       ? template
@@ -230,7 +233,8 @@ export function Session3Protein(props: SessionComponentProps) {
     position === null
       ? ''
       : 'Base ' + (position + 1) + ' · ' + template[position] + ' → ' + replacement;
-  const recordKey = dna + trait + idea.trim();
+  const edit = describeEdit(dna);
+  const recordKey = dna + trait;
   const recorded = saved === recordKey;
   const labPrompt =
     round < 6
@@ -238,55 +242,34 @@ export function Session3Protein(props: SessionComponentProps) {
       : ran
         ? 'Compare the two runs. What changed and what stayed the same?'
         : swap;
-  const max = Math.max(props.checkpoint?.unlocked ?? 0, teacherUnlocked
-    ? 4
-    : review < 5
-      ? 0
-      : !started
-        ? 1
-        : !recorded
-          ? 2
-          : linked < 6
-            ? 3
-            : 4);
+  const max = Math.max(
+    props.checkpoint?.unlocked ?? 0,
+    teacherUnlocked ? 2 : !recorded ? 0 : linked < 6 ? 1 : 2,
+  );
+
   function go(n: number) {
-    if (n === step || (n > max && !(step === 1 && n === 2))) return;
-    if (n === 2) setStarted(true);
-    if (step === 5) quiz.resetScore();
+    if (n === step || (!teacherUnlocked && n > max)) return;
+    if (step === 3) quiz.resetScore();
     setStep(n);
-    voice.read(
-      [
-        review ? facts[review - 1] : intro,
-        predict,
-        labPrompt,
-        clues[linked] ?? summary,
-        quiz.prompt,
-      ][n],
-    );
+    voice.read([labPrompt, clues[linked] ?? summary, quiz.prompt][n]);
     window.scrollTo(0, 0);
   }
+
   function tryAnswer(right: boolean, feedback: string) {
     if (right) playSuccessSfx();
     else playErrorSfx();
     voice.read(feedback);
     return right;
   }
+
   function pick(value: string) {
-    if (step === 0) {
-      const ok = value === levels[review];
-      if (
-        tryAnswer(
-          ok,
-          ok
-            ? facts[review]
-            : 'Look again. ' + (review ? facts[review - 1] : 'Start with the whole living unit.'),
-        )
-      )
-        setReview(review + 1);
-    } else if (step === 3) {
+    if (step === 1) {
       const ok = value === pathway[linked];
-      if (tryAnswer(ok, ok ? (clues[linked + 1] ?? summary) : 'Try again. ' + clues[linked]))
-        setLinked(linked + 1);
+      if (tryAnswer(ok, ok ? (clues[linked + 1] ?? summary) : 'Try again. ' + clues[linked])) {
+        const nextLinked = linked + 1;
+        setLinked(nextLinked);
+        if (nextLinked === pathway.length) onCheer('Pathway complete!');
+      }
     } else {
       const ok = value === solutions[round];
       const hint =
@@ -295,14 +278,18 @@ export function Session3Protein(props: SessionComponentProps) {
           : 'Find ' + codons[round - 3] + ' on the mRNA chart.';
       const feedback =
         round === 5
-          ? 'Amino acids form a chain that folds into a protein. ' + swap
+          ? 'The chain folds into a protein. ' + swap
           : round === 2
             ? 'The mRNA travels to a ribosome. ' + challenge(3)
             : 'Correct. ' + challenge(round + 1);
-      if (tryAnswer(ok, ok ? feedback : 'Try again. ' + hint + ' ' + challenge(round)))
+      if (tryAnswer(ok, ok ? feedback : 'Try again. ' + hint + ' ' + challenge(round))) {
+        if (round === 5) onCheer('Translation complete!');
         setRound(round + 1);
+        if (round === 5) window.scrollTo(0, 0);
+      }
     }
   }
+
   function save() {
     const rna = transcribeTemplate(dna);
     const chain = rna.startsWith('AUG') ? translateMrna(rna).proteinChain : [];
@@ -321,13 +308,13 @@ export function Session3Protein(props: SessionComponentProps) {
         codons.join(' ') +
         ' · ' +
         amino.join(' – ') +
-        '. ' +
-        (!chain.length ? 'Start codon lost. ' : '') +
-        (idea.trim() ? 'Prediction: ' + idea.trim() : ''),
+        (!chain.length ? ' Start codon lost.' : ''),
     });
     setSaved(recordKey);
+    onCheer('Saved to Lab Log!');
     voice.read('Both runs are in your Lab Log. Trace how a gene can influence a trait.');
   }
+
   function next(n: number, label: string) {
     return (
       <button className="lesson-next" onClick={() => go(n)}>
@@ -336,168 +323,60 @@ export function Session3Protein(props: SessionComponentProps) {
       </button>
     );
   }
-  const model = step === 3;
-  const count = model ? linked : review;
-  const order = model ? pathway : levels;
-  const done = count === order.length;
+
+  const done = linked === pathway.length;
+  const traitPicker = (
+    <div className="protein-bank traits" role="group" aria-label="Choose a trait to model">
+      {traits.map((t, i) => (
+        <button
+          key={t}
+          aria-pressed={i === trait}
+          onClick={() => {
+            playTapSfx();
+            setTrait(i);
+            if (ran && i !== trait) voice.read('Compare the two runs for ' + t.toLowerCase() + '.');
+          }}
+        >
+          <TraitArt id={i} />
+          {t}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="anatomy organization protein">
       <div className="flex items-center justify-between gap-2">
-        <LessonTitle lesson={props} />
+        <LessonTitle lesson={{ ...props, cheerMessage: null }} />
         <VoiceSwitch on={narrationOn} toggle={onToggleNarration} />
       </div>
       <nav aria-label="Lesson activities" className="org-progress">
-        {[...session.stepLabels, 'Check'].map((name, i) => (
-          <button
-            key={name}
-            aria-label={name}
-            disabled={i > max}
-            aria-current={Math.min(step, 4) === i ? 'step' : undefined}
-            onClick={() => go(i)}
-          >
-            {i > max ? (
-              <LockKeyhole size={12} />
-            ) : i < step ? (
-              <CheckCircle2 size={14} />
-            ) : (
-              <b>{i + 1}</b>
-            )}
-            {name}
-          </button>
-        ))}
+        {session.stepLabels.map((name, i) => {
+          const locked = !teacherUnlocked && i > max;
+          const completed = step === 3 || (i === 0 && recorded) || (i === 1 && done);
+          return (
+            <button
+              key={name}
+              aria-label={name}
+              disabled={locked}
+              data-done={completed && Math.min(step, 2) !== i}
+              aria-current={Math.min(step, 2) === i ? 'step' : undefined}
+              onClick={() => go(i)}
+            >
+              {locked ? (
+                <LockKeyhole size={13} />
+              ) : completed ? (
+                <CheckCircle2 size={14} />
+              ) : (
+                <b>{i + 1}</b>
+              )}
+              {name}
+            </button>
+          );
+        })}
       </nav>
-      {(step === 0 || model) && (
-        <section className="lesson-panel org-sheet">
-          <div className="lesson-heading">
-            <h2>{model ? 'From gene to trait' : 'From cell to gene'}</h2>
-            <span>
-              {count} of {order.length}
-            </span>
-          </div>
-          {!done && (!model || count < 3) ? (
-            <ZoomDiagram
-              mystery
-              zoomIdx={model ? count + 2 : count}
-              level={{ name: order[count] }}
-            />
-          ) : (
-            model && (
-              <div className="protein-map">
-                <TraitArt id={trait} />
-                <div>
-                  <strong>{traits[trait]}</strong>
-                  <p>
-                    {codons.join(' · ')} → {amino.join(' · ')}
-                  </p>
-                </div>
-              </div>
-            )
-          )}
-          <Trail labels={order} count={count} />
-          {guide}
-          {!done ? (
-            <div className="protein-bank">
-              {(model ? tiles : bank).map((label) => (
-                <button
-                  key={label}
-                  disabled={order.slice(0, count).includes(label)}
-                  onClick={() => pick(label)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          ) : model ? (
-            <>
-              {/* Activity 4 */}
-              <label>
-                How does a gene relate to DNA?
-                <GrowingTextarea
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Add a brief note or use your paper model."
-                />
-              </label>
-              <details className="discussion">
-                <summary>Trace it on paper with a partner</summary>
-                <p>
-                  Label a chromosome, its DNA and a gene. Transcribe {triplets.join(' ')} and use
-                  the codon chart to translate the message. Draw the pathway to your trait.
-                </p>
-                <ol>
-                  <li>How did the mRNA change?</li>
-                  <li>Did the amino acid sequence change?</li>
-                  <li>Did the visible trait change?</li>
-                  <li>What does this suggest about DNA, proteins and traits?</li>
-                </ol>
-              </details>
-              <button
-                className="lesson-next"
-                onClick={() => {
-                  if (note.trim())
-                    onAddLabEntry({
-                      sessionId: 3,
-                      sessionTitle: session.title,
-                      title: 'Sequence-to-trait model',
-                      notes: note.trim(),
-                    });
-                  go(4);
-                }}
-              >
-                {note.trim() ? 'Save note and start check' : 'Start knowledge check'}
-                <ArrowRight />
-              </button>
-            </>
-          ) : (
-            <>
-              <p>
-                Explain how complementary base pairing, genes and proteins connect DNA to a trait.
-                What might happen if a base changes?
-              </p>
-              {next(1, 'Make a prediction')}
-            </>
-          )}
-        </section>
-      )}
-      {step === 1 && (
-        <section className="lesson-panel org-sheet">
-          <div className="lesson-heading">
-            <h2>What shapes a trait?</h2>
-            <span>3 min · Ungraded</span>
-          </div>
-          <div className="protein-bank traits">
-            {traits.map((t, i) => (
-              <button
-                key={t}
-                aria-pressed={i === trait}
-                onClick={() => {
-                  setTrait(i);
-                  voice.read('What role might DNA play in ' + t.toLowerCase() + '?');
-                }}
-              >
-                <TraitArt id={i} />
-                {t}
-              </button>
-            ))}
-          </div>
-          {guide}
-          <label>
-            My prediction
-            <GrowingTextarea
-              rows={3}
-              value={idea}
-              onChange={(e) => setIdeas(ideas.map((v, i) => (i === trait ? e.target.value : v)))}
-              placeholder={'I think DNA affects ' + traits[trait].toLowerCase() + ' because…'}
-            />
-          </label>
-          <p>
-            Work independently for about three minutes. What does DNA do in your model?
-            What are you unsure about? Share your model if you like. You can also write on paper.
-          </p>
-          {next(2, 'Start the simulation')}
-        </section>
-      )}
-      {step === 2 && (
+
+      {step === 0 && (
         <section className="lesson-panel org-sheet">
           <div className="lesson-heading">
             <h2>
@@ -510,13 +389,36 @@ export function Session3Protein(props: SessionComponentProps) {
                     : 'Change one base'}
             </h2>
             <span>
-              {round < 6 ? 'Run 1 · ' + ((round % 3) + 1) + ' of 3' : 'Run 2 · ' + traits[trait]}
+              {round < 6 ? 'Run 1 · ' + ((round % 3) + 1) + ' of 3' : ran ? change : 'Run 2'}
             </span>
           </div>
-          {round < 6 ? (
-            <>
-              <div className="protein-board">
-                <strong>DNA template · 3′ → 5′</strong>
+
+          <LabModel
+            lesson={props}
+            title={
+              ran
+                ? traits[trait]
+                : round < 3
+                  ? 'DNA to mRNA'
+                  : round < 6
+                    ? 'Building the protein'
+                    : replacement
+                      ? 'Edit preview'
+                      : 'Codons and amino acids'
+            }
+            model={
+              ran
+                ? { kind: 'trait', id: trait, changed: !edit.same }
+                : { kind: 'expression', dna, round, edit: position ?? -1 }
+            }
+            legend={ran ? 'Original (left) · Changed (right)' : undefined}
+            keepDiagram
+          >
+            {round < 6 ? (
+              <div className="protein-board" role="group" aria-label="Sequence progress">
+                <strong>
+                  DNA template <small>3′ → 5′</small>
+                </strong>
                 <div>
                   {triplets.map((t, i) => (
                     <b key={i} data-active={round === i}>
@@ -524,7 +426,9 @@ export function Session3Protein(props: SessionComponentProps) {
                     </b>
                   ))}
                 </div>
-                <strong>mRNA · 5′ → 3′</strong>
+                <strong>
+                  mRNA <small>5′ → 3′</small>
+                </strong>
                 <div>
                   {codons.map((c, i) => (
                     <b key={i} data-active={round === i + 3} data-filled={round > i}>
@@ -532,7 +436,7 @@ export function Session3Protein(props: SessionComponentProps) {
                     </b>
                   ))}
                 </div>
-                <strong>Amino acid chain</strong>
+                <strong>Amino acids</strong>
                 <div>
                   {amino.map((a, i) => (
                     <b key={i} data-filled={round > i + 3}>
@@ -541,20 +445,44 @@ export function Session3Protein(props: SessionComponentProps) {
                   ))}
                 </div>
               </div>
-              {guide}
-              <div className="protein-bank">
-                {questions[round].map((v) => (
-                  <button key={v} onClick={() => pick(v)}>
+            ) : ran ? (
+              <>
+                <Results dna={dna} trait={trait} showArt={props.activeGraphicsMode === 'lite2d'} />
+              </>
+            ) : (
+              <div className="protein-map">
+                {!replacement && props.activeGraphicsMode === 'lite2d' && <TraitArt id={trait} />}
+                <div>
+                  <strong>{replacement ? 'New sequence' : 'Original sequence'}</strong>
+                  <p>
+                    {edit.trace.codons.join(' ')} &rarr;{' '}
+                    {edit.trace.lostStart ? 'No start' : edit.trace.chain.join(' ')}
+                  </p>
+                </div>
+              </div>
+            )}
+          </LabModel>
+          {!ran && guide}
+          {round < 6 && (
+            <>
+              <div className="lesson-choices codon-options">
+                {questions[round].map((v, i) => (
+                  <button key={v} data-letter={'ABCD'[i]} onClick={() => pick(v)}>
+                    <b>{'ABCD'[i]}</b>
                     {v}
                   </button>
                 ))}
               </div>
               {round < 3 ? (
-                <p>
-                  <b>Pairing key</b>　A → U　T → A　C → G　G → C
-                </p>
+                <div className="protein-key">
+                  <b>Pairing key</b>
+                  {['A → U', 'T → A', 'C → G', 'G → C'].map((pair) => (
+                    <span key={pair}>{pair}</span>
+                  ))}
+                </div>
               ) : (
                 <button
+                  data-codon-trigger=""
                   className="protein-secondary"
                   onClick={() => {
                     voice.stop();
@@ -565,22 +493,29 @@ export function Session3Protein(props: SessionComponentProps) {
                   Open codon chart
                 </button>
               )}
+            </>
+          )}
+
+          {round < 6 ? (
+            <>
               <details className="discussion">
-                <summary>Work in pairs · {traits[trait]}</summary>
+                <summary>Partner roles · {traits[trait]}</summary>
+                {traitPicker}
                 <p>
                   One person operates the model while the other records the DNA template, mRNA
-                  triplets and amino acids in order. Swap roles for run two. A coding strand would
-                  match mRNA except for T in place of U.
+                  triplets and amino acids in order. Swap roles for run two.
                 </p>
               </details>
             </>
           ) : ran ? (
             <>
-              <strong>{change}</strong>
-              <Results dna={dna} trait={trait} />
+              <details className="discussion">
+                <summary>Compare another trait</summary>
+                {traitPicker}
+              </details>
               {guide}
               {recorded ? (
-                next(3, 'Build the pathway')
+                next(1, 'Build the pathway')
               ) : (
                 <button className="lesson-next" onClick={save}>
                   <Save />
@@ -601,17 +536,8 @@ export function Session3Protein(props: SessionComponentProps) {
             </>
           ) : (
             <>
-              <div className="protein-map">
-                <TraitArt id={trait} />
-                <div>
-                  <strong>Original · {examples[trait][0]}</strong>
-                  <p>
-                    {codons.join(' · ')} → {amino.join(' · ')}
-                  </p>
-                </div>
-              </div>
-              {guide}
-              <strong>DNA template · 3′ → 5′</strong>
+              {traitPicker}
+              <strong className="protein-edit-label">DNA template · 3′ → 5′</strong>
               <div className="protein-bases">
                 {template.split('').map((v, i) => (
                   <button
@@ -669,6 +595,96 @@ export function Session3Protein(props: SessionComponentProps) {
                   )}
                 </>
               )}
+            </>
+          )}
+        </section>
+      )}
+
+      {step === 1 && (
+        <section className="lesson-panel org-sheet">
+          <div className="lesson-heading">
+            <h2>From gene to trait</h2>
+            <span>
+              {linked} of {pathway.length}
+            </span>
+          </div>
+          <LabModel
+            illustration
+            lesson={props}
+            title="Pathway model"
+            model={{ kind: 'pathway', step: linked, trait }}
+          >
+            {!done && linked < 3 ? (
+              <ZoomDiagram mystery zoomIdx={linked + 2} level={{ name: pathway[linked] }} />
+            ) : linked === 3 || linked === 4 ? (
+              <div className="protein-map">
+                <strong>{(linked === 3 ? codons : amino).join(' · ')}</strong>
+              </div>
+            ) : (
+              <div className="protein-map">
+                <TraitArt id={trait} />
+                <div>
+                  <strong>{traits[trait]}</strong>
+                  <p>
+                    {codons.join(' · ')} → {amino.join(' · ')}
+                  </p>
+                </div>
+              </div>
+            )}
+          </LabModel>
+          {linked > 0 && <Trail labels={pathway} count={linked} />}
+          {guide}
+          {!done ? (
+            <div className="protein-bank pathway-options">
+              {tiles.map((label) => (
+                <button
+                  key={label}
+                  disabled={pathway.slice(0, linked).includes(label)}
+                  onClick={() => pick(label)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
+              <label>
+                How does a gene relate to DNA?
+                <GrowingTextarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Add a brief note or share aloud."
+                />
+              </label>
+              <details className="discussion">
+                <summary>Trace it on paper with a partner</summary>
+                <p>
+                  Label a chromosome, its DNA and a gene. Transcribe {triplets.join(' ')} and use
+                  the codon chart to translate the message. Draw the pathway to your trait.
+                </p>
+                <ol>
+                  <li>How did the mRNA change?</li>
+                  <li>Did the amino acid sequence change?</li>
+                  <li>Did the visible trait change?</li>
+                  <li>What does this suggest about DNA, proteins and traits?</li>
+                </ol>
+              </details>
+              <button
+                className="lesson-next"
+                onClick={() => {
+                  if (note.trim())
+                    onAddLabEntry({
+                      sessionId: 3,
+                      sessionTitle: session.title,
+                      title: 'Sequence-to-trait model',
+                      notes: note.trim(),
+                    });
+                  go(2);
+                }}
+              >
+                {note.trim() ? 'Save note and start check' : 'Start knowledge check'}
+                <ArrowRight />
+              </button>
             </>
           )}
         </section>

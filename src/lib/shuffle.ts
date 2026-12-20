@@ -19,22 +19,6 @@ export function scrambled<T>(solution: readonly T[]): T[] {
 }
 
 export function shuffleQuiz(questions: readonly QuizQuestion[], previous: readonly number[] = []) {
-  // In a matching exercise each letter stands for one term throughout the round.
-  if (questions[0]?.matching) {
-    const bank = shuffled(questions[0].options);
-    const answers = questions.map(q => q.options[q.answerIndex]);
-    for (const [i, answer] of answers.entries()) {
-      const position = bank.indexOf(answer);
-      if (position !== previous[i]) continue;
-      const swap = (position + 1) % bank.length;
-      [bank[position], bank[swap]] = [bank[swap], bank[position]];
-    }
-    return questions.map((q, i) => ({
-      ...q,
-      options: bank,
-      answerIndex: bank.indexOf(answers[i]),
-    }));
-  }
   let last = -1;
   return questions.map((question, i) => {
     const slots = shuffled(question.options.map((_, index) => index));

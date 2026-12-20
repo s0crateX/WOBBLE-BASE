@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firstActivity, loadInitialState, persistState } from './storage';
+import { completeSession, completedCount, firstActivity, loadInitialState, persistState } from './storage';
 
 const items = new Map<string, string>();
 Object.defineProperty(globalThis, 'localStorage', {
@@ -20,7 +20,7 @@ test('a legacy learner can resume every day and keep teacher progress separate',
   const learner = loadInitialState();
   assert.equal(learner.highestCompleted, 1);
   for (let day = 2; day <= 8; day++) {
-    const checkpoint = { ...firstActivity, step: 4 as const, unlocked: 4, question: 1, missed: [0] };
+    const checkpoint = { ...firstActivity, step: 2 as const, unlocked: 2, question: 1, missed: [0] };
     assert.ok(persistState({ ...learner, checkpoint }));
     assert.deepEqual(loadInitialState().checkpoint, checkpoint);
     learner.highestCompleted = day;
@@ -52,4 +52,44 @@ test('reopening the link automatically restores the learner, notes, badges and a
   learner.labNotebook.push({ id: '1', title: 'Lab', sessionTitle: 'DNA', sessionId: 1, timestamp: 1 });
   assert.ok(persistState(learner));
   assert.deepEqual(loadInitialState(), learner);
+});
+
+test('legacy 5-step checkpoints clamp cleanly to the 3-step Explore-Activity-Check flow', () => {
+  items.set('wobbleBase:nick', 'Legacy');
+  items.set(
+    'wobbleBase:profile:legacy',
+    JSON.stringify({
+      highestCompleted: 2,
+      checkpoint: { step: 4, unlocked: 4, question: 1, missed: [0], open: true },
+    }),
+  );
+  const restored = loadInitialState();
+  assert.deepEqual(restored.checkpoint, {
+    step: 2,
+    unlocked: 2,
+    question: 1,
+    missed: [0],
+    open: true,
+  });
+});
+
+test('partial activity survives leaving the lesson and reopening the profile', () => {
+  const learner = loadInitialState(false, 'A');
+  const work = { found: ['base', 'sugar'], matched: { 1: true } };
+  const checkpoint = { ...firstActivity, open: false, work };
+  assert.ok(persistState({ ...learner, checkpoint }));
+  assert.deepEqual(loadInitialState().checkpoint?.work, work);
+});
+
+test('teacher progress counts only distinct finished sessions and closes gaps on replay', () => {
+  const demo = completeSession(loadInitialState(true), 3);
+  assert.equal(completedCount(completeSession(demo, 3)), 1);
+  assert.equal(demo.highestCompleted, 0);
+  assert.ok(persistState(demo, true));
+  const restored = loadInitialState(true);
+  assert.deepEqual(restored.extraCompleted, [3]);
+  const sequential = completeSession(completeSession(restored, 1), 2);
+  assert.equal(sequential.highestCompleted, 3);
+  assert.equal(completedCount(sequential), 3);
+  assert.equal(completedCount(loadInitialState(false, 'Student')), 0);
 });

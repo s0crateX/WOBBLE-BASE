@@ -1,3 +1,9 @@
+import { B_DNA_TWIST, DNA_BASE_INFO, GENE_EXCERPT, ORGANIZATION_DNA } from '../lib/genetics';
+
+function helixOffset(index: number) {
+  return 58 * Math.cos((index - (ORGANIZATION_DNA.length - 1) / 2) * B_DNA_TWIST);
+}
+
 export function ZoomDiagram({
   zoomIdx,
   level,
@@ -18,7 +24,7 @@ export function ZoomDiagram({
               'A round blue structure enclosing a purple center',
               'A purple compartment containing several X shapes',
               'A banded X with two joined halves',
-              'A twisted ladder uncoiling from proteins',
+              'Two strands twisted around paired bases',
               'A highlighted section of paired bases',
             ][zoomIdx]
           : `Illustration of ${level.name}`
@@ -39,26 +45,29 @@ export function ZoomDiagram({
         </linearGradient>
       </defs>
 
-      {/* Subtle microscope optical grid & ring */}
-      <circle cx="190" cy="142" r="134" fill="#1E293B" stroke="#334155" strokeWidth="2" />
-      <line
-        x1="56"
-        y1="142"
-        x2="324"
-        y2="142"
-        stroke="#334155"
-        strokeWidth="1"
-        strokeDasharray="4 4"
-      />
-      <line
-        x1="190"
-        y1="10"
-        x2="190"
-        y2="274"
-        stroke="#334155"
-        strokeWidth="1"
-        strokeDasharray="4 4"
-      />
+      {zoomIdx < 3 && (
+        <>
+          <circle cx="190" cy="142" r="134" fill="#1E293B" stroke="#334155" strokeWidth="2" />
+          <line
+            x1="56"
+            y1="142"
+            x2="324"
+            y2="142"
+            stroke="#334155"
+            strokeWidth="1"
+            strokeDasharray="4 4"
+          />
+          <line
+            x1="190"
+            y1="10"
+            x2="190"
+            y2="274"
+            stroke="#334155"
+            strokeWidth="1"
+            strokeDasharray="4 4"
+          />
+        </>
+      )}
 
       {/* LEVEL 0: LIVING EUKARYOTIC CELL */}
       {zoomIdx === 0 && (
@@ -291,172 +300,99 @@ export function ZoomDiagram({
         </g>
       )}
 
-      {/* LEVEL 3: CHROMATIN HISTONES UNWINDING INTO DOUBLE HELIX */}
       {zoomIdx === 3 && (
-        <g className="animate-wb-pop">
-          {/* Histone nucleosome spools on left */}
-          {[72, 122].map((cx, idx) => (
-            <g key={idx}>
-              <circle
-                cx={cx}
-                cy={142 + (idx === 0 ? -18 : 18)}
-                r="20"
-                fill="#F472B6"
-                stroke="#241C47"
-                strokeWidth="2.5"
-              />
-              <path
-                d={`M ${cx - 22} ${134 + (idx === 0 ? -18 : 18)} Q ${cx} ${156 + (idx === 0 ? -18 : 18)} ${cx + 22} ${134 + (idx === 0 ? -18 : 18)}`}
-                fill="none"
-                stroke="#FFD23F"
-                strokeWidth="4.5"
-              />
-            </g>
-          ))}
-          <text x="96" y="206" textAnchor="middle" fontSize="10" fontWeight="800" fill="#FBCFE8">
-            Histone Spools
-          </text>
-
-          {/* Unwound Double Helix waves on right */}
-          <path
-            d="M 146 142 Q 178 72 212 142 T 278 142 T 342 142"
-            fill="none"
-            stroke="#8B5CF6"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 146 142 Q 178 212 212 142 T 278 142 T 342 142"
-            fill="none"
-            stroke="#FB923C"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          {[164, 180, 196, 230, 246, 262, 296, 312, 326].map((x, idx) => {
-            const colors = ['#FFD23F', '#2FA8FF', '#FF4FA3', '#22C58B'];
-            const h = idx % 3 === 1 ? 38 : 22;
+        <g className="animate-wb-pop" strokeLinecap="round">
+          {ORGANIZATION_DNA.map((base, i) => {
+            const x = 43 + 21 * i;
+            const h = helixOffset(i);
+            if (Math.abs(h) < 10) return null;
+            const { color, pair, hBonds } = DNA_BASE_INFO[base];
+            const gap = Math.sign(h) * 7;
             return (
-              <line
-                key={idx}
-                x1={x}
-                y1={142 - h}
-                x2={x}
-                y2={142 + h}
-                stroke={colors[idx % 4]}
-                strokeWidth="5"
-                strokeLinecap="round"
-              />
-            );
-          })}
-          <text x="190" y="266" textAnchor="middle" fontSize="14" fontWeight="800" fill="#FED7AA">
-            DNA unwinding from histones
-          </text>
-        </g>
-      )}
-
-      {/* LEVEL 4: HIGHLIGHTED GENE LOCUS WITH TRIPLET CODONS */}
-      {zoomIdx === 4 && (
-        <g className="animate-wb-pop">
-          {/* Gene spotlight frame */}
-          <rect
-            x="46"
-            y="72"
-            width="288"
-            height="140"
-            rx="18"
-            fill="#22C58B"
-            fillOpacity="0.18"
-            stroke="#22C58B"
-            strokeWidth="3.5"
-            strokeDasharray="8 5"
-          />
-          <text x="190" y="96" textAnchor="middle" fontSize="14" fontWeight="900" fill="#86EFAC">
-            A short section of a gene
-          </text>
-          {/* Sugar-phosphate rails */}
-          <line
-            x1="60"
-            y1="126"
-            x2="320"
-            y2="126"
-            stroke="#8B5CF6"
-            strokeWidth="6"
-            strokeLinecap="round"
-          />
-          <line
-            x1="60"
-            y1="184"
-            x2="320"
-            y2="184"
-            stroke="#FB923C"
-            strokeWidth="6"
-            strokeLinecap="round"
-          />
-          {/* 9 base-pair gene sequence grouped into 3 triplets */}
-          {['A', 'T', 'G', 'C', 'C', 'A', 'G', 'A', 'A'].map((base, idx) => {
-            const pairMap: Record<string, string> = { A: 'T', T: 'A', C: 'G', G: 'C' };
-            const colMap: Record<string, string> = {
-              A: '#2FA8FF',
-              T: '#FFD23F',
-              C: '#FF4FA3',
-              G: '#22C58B',
-            };
-            const x = 78 + idx * 27 + Math.floor(idx / 3) * 8;
-            return (
-              <g key={idx}>
-                <rect
-                  x={x - 9}
-                  y="129"
-                  width="18"
-                  height="23"
-                  rx="4"
-                  fill={colMap[base]}
-                  stroke="#0F172A"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={x}
-                  y="145"
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight="900"
-                  fill="#0F172A"
-                >
-                  {base}
-                </text>
-                <rect
-                  x={x - 9}
-                  y="158"
-                  width="18"
-                  height="23"
-                  rx="4"
-                  fill={colMap[pairMap[base]]}
-                  stroke="#0F172A"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={x}
-                  y="174"
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight="900"
-                  fill="#0F172A"
-                >
-                  {pairMap[base]}
-                </text>
+              <g key={i} transform={`translate(${x} 142)`}>
+                <path d={`M0 ${-h} V${-gap}`} stroke={color} strokeWidth="7" />
+                <path d={`M0 ${h} V${gap}`} stroke={DNA_BASE_INFO[pair].color} strokeWidth="7" />
+                {Array.from({ length: hBonds }, (_, j) => (
+                  <circle key={j} cx={(j - (hBonds - 1) / 2) * 4} cy="0" r="1.5" fill="#bae6fd" />
+                ))}
               </g>
             );
           })}
-          <text x="190" y="266" textAnchor="middle" fontSize="14" fontWeight="800" fill="#BBF7D0">
-            A gene is a segment of DNA
-          </text>
+          {['#7C5CFF', '#FB923C'].map((color, side) => (
+            <polyline
+              key={color}
+              fill="none"
+              stroke={color}
+              strokeWidth="8"
+              points={Array.from({ length: (ORGANIZATION_DNA.length - 1) * 6 + 1 }, (_, j) =>
+                [43 + (21 * j) / 6, 142 + (side ? 1 : -1) * helixOffset(j / 6)].join(','),
+              ).join(' ')}
+            />
+          ))}
         </g>
       )}
 
-      {/* Illustration number */}
-      <text x="20" y="26" fontSize="14" fontWeight="900" fontFamily="monospace" fill="#38BDF8">
-        {zoomIdx + 1} / 5
-      </text>
+      {zoomIdx === 4 && (
+        <g className="animate-wb-pop">
+          {[113, 171].map((y) => (
+            <g key={y} strokeLinecap="round" strokeWidth="6">
+              <path d={`M24 ${y} H356`} stroke="#64748B" />
+              <path d={`M60 ${y} H320`} stroke="#22C58B" />
+            </g>
+          ))}
+          <g transform="translate(0 -13)">
+            {/* 9 base-pair gene sequence grouped into 3 triplets */}
+            {GENE_EXCERPT.map((base, idx) => {
+              const pair = DNA_BASE_INFO[base].pair;
+              const x = 78 + idx * 27 + Math.floor(idx / 3) * 8;
+              return (
+                <g key={idx}>
+                  <rect
+                    x={x - 9}
+                    y="129"
+                    width="18"
+                    height="23"
+                    rx="4"
+                    fill={DNA_BASE_INFO[base].color}
+                    stroke="#0F172A"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x={x}
+                    y="145"
+                    textAnchor="middle"
+                    fontSize="11"
+                    fontWeight="900"
+                    fill="#0F172A"
+                  >
+                    {base}
+                  </text>
+                  <rect
+                    x={x - 9}
+                    y="158"
+                    width="18"
+                    height="23"
+                    rx="4"
+                    fill={DNA_BASE_INFO[pair].color}
+                    stroke="#0F172A"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x={x}
+                    y="174"
+                    textAnchor="middle"
+                    fontSize="11"
+                    fontWeight="900"
+                    fill="#0F172A"
+                  >
+                    {pair}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        </g>
+      )}
     </svg>
   );
 }

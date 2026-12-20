@@ -1,16 +1,14 @@
 import { GrowingTextarea } from './GrowingTextarea';
 import React, { useState } from 'react';
-import { Download, Plus, Printer, Trash2 } from 'lucide-react';
-import {
-  buildLabReportHtml,
-  type LabNotebookEntry,
-  type WobbleStoreState,
-} from '../lib/storage';
+import { Download, Printer, Trash2 } from 'lucide-react';
+import { buildLabReportHtml, type LabNotebookEntry, type WobbleStoreState } from '../lib/storage';
 import { playSuccessSfx, playTapSfx } from '../lib/audio';
+import { SESSIONS } from '../lib/curriculum';
 import { BottomSheet } from './SharedUI';
 
 interface LabNotebookSheetProps {
   open: boolean;
+  activeSessionId: number | null;
   store: WobbleStoreState;
   onAddNote: (entry: Omit<LabNotebookEntry, 'id' | 'timestamp'>) => void;
   onRemoveEntry: (id: string) => void;
@@ -20,29 +18,68 @@ interface LabNotebookSheetProps {
 
 export const LabNotebookSheet: React.FC<LabNotebookSheetProps> = ({
   open,
+  activeSessionId,
   store,
   onAddNote,
   onRemoveEntry,
   onClearAll,
   onClose,
 }) => {
-  const [noteTitle, setNoteTitle] = useState('');
-  const [noteBody, setNoteBody] = useState('');
-  const [confirmClear, setConfirmClear] = useState(false);
+  const entries = store.labNotebook;
+  const sessionId = activeSessionId ?? Math.min(8, store.highestCompleted + 1);
+  const [drafts, setDrafts] = useState<Record<number, { title: string; body: string }>>({});
+  const draft = drafts[sessionId] ?? { title: '', body: '' };
+  const [composing, setComposing] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const showForm = !entries.length || composing;
 
-  const handleAddQuickNote = (e: React.FormEvent) => {
+  function close() {
+    setPending(null);
+    setComposing(false);
+    setMessage('');
+    onClose();
+  }
+
+  function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!noteTitle.trim() && !noteBody.trim()) return;
+    if (!draft.title.trim() && !draft.body.trim()) return;
     playSuccessSfx();
     onAddNote({
-      sessionId: Math.max(1, Math.min(8, store.highestCompleted + 1)),
-      sessionTitle: 'Student Reflection',
-      title: noteTitle.trim() || 'Lab Observation',
-      notes: noteBody.trim(),
+      sessionId,
+      sessionTitle: SESSIONS[sessionId - 1].title,
+      title: draft.title.trim() || 'Lab observation',
+      notes: draft.body.trim(),
     });
-    setNoteTitle('');
-    setNoteBody('');
-  };
+    setDrafts({ ...drafts, [sessionId]: { title: '', body: '' } });
+    setComposing(false);
+    setPending(null);
+    setMessage('Entry added to Session ' + sessionId);
+  }
+
+  function confirmation(id: string) {
+    const all = id === 'all';
+    return (
+      <div className="log-confirm" role="group" aria-label="Confirm deletion">
+        <strong>{all ? 'Clear all entries?' : 'Delete this entry?'}</strong>
+        <button type="button" onClick={() => setPending(null)}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="log-danger"
+          onClick={() => {
+            if (all) onClearAll();
+            else onRemoveEntry(id);
+            setMessage(all ? 'Lab Log cleared' : 'Entry deleted');
+            setPending(null);
+          }}
+        >
+          {all ? 'Clear all' : 'Delete'}
+        </button>
+      </div>
+    );
+  }
 
   const handleDownloadHtml = () => {
     playSuccessSfx();
@@ -68,126 +105,157 @@ export const LabNotebookSheet: React.FC<LabNotebookSheetProps> = ({
     <BottomSheet
       open={open}
       title="Lab Log"
-      subtitle={store.nickname + ' · ' + store.labNotebook.length +
-        (store.labNotebook.length === 1 ? ' entry' : ' entries') + ' saved on this device'}
-      onClose={() => {
-        setConfirmClear(false);
-        onClose();
-      }}
+      subtitle={
+        store.nickname +
+        ' · ' +
+        entries.length +
+        (entries.length === 1 ? ' entry' : ' entries') +
+        ' on this device'
+      }
+      onClose={close}
     >
       <div className="lab-log">
-        <form onSubmit={handleAddQuickNote}>
-          <h3>New observation</h3>
-          <input
-            aria-label="Topic"
-            value={noteTitle}
-            onChange={(e) => setNoteTitle(e.target.value)}
-            placeholder="Topic (optional)"
-          />
-          <GrowingTextarea
-            aria-label="Observation"
-            value={noteBody}
-            onChange={(e) => setNoteBody(e.target.value)}
-            rows={2}
-            placeholder="What did you notice?"
-          />
-          <button type="submit" disabled={!noteTitle.trim() && !noteBody.trim()}>
-            <Plus size={15} /> Save entry
-          </button>
-        </form>
-
-        {store.labNotebook.length === 0 ? (
-          <p className="empty-log">No entries yet. Add an observation above or save one from a lesson.</p>
-        ) : (
-          <div className="space-y-2">
-            <div className="sheet-actions">
-              <button onClick={handleDownloadHtml}><Download size={15} /> Download HTML</button>
-              <button onClick={handlePrint}><Printer size={15} /> Print / PDF</button>
+        {entries.length > 0 && (
+          <div className="log-actions">
+            <button
+              type="button"
+              aria-expanded={composing}
+              onClick={() => {
+                setComposing(!composing);
+                setPending(null);
+                setMessage('');
+              }}
+            >
+              {composing ? 'Hide form' : draft.title || draft.body ? 'Resume note' : 'New note'}
+            </button>
+            <button onClick={handleDownloadHtml} aria-label="Download HTML report">
+              <Download size={15} />
+              Download
+            </button>
+            <button onClick={handlePrint}>
+              <Printer size={15} />
+              Print / PDF
+            </button>
+          </div>
+        )}
+        {showForm && (
+          <form onSubmit={save}>
+            <div className="log-heading">
+              <h3>New observation</h3>
+              <span>Session {sessionId}</span>
             </div>
-            {store.labNotebook.map((entry) => (
-              <div
-                key={entry.id}
-                className="log-entry space-y-1.5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] font-semibold text-[#5539b4]">
-                      Session {entry.sessionId} · {entry.sessionTitle}
-                    </div>
-                    <h3 className="text-sm font-extrabold text-[#241C47]">{entry.title}</h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTapSfx();
-                      onRemoveEntry(entry.id);
-                    }}
-                    aria-label={`Delete entry ${entry.title}`}
-                    className="min-w-[36px] min-h-[36px] rounded-lg border border-[#D4CDF0] hover:bg-[#FFE4EC] flex items-center justify-center text-[#58507A] hover:text-[#D4235F] shrink-0"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+            <input
+              aria-label="Topic"
+              placeholder="Topic (optional)"
+              value={draft.title}
+              onChange={(e) =>
+                setDrafts({ ...drafts, [sessionId]: { ...draft, title: e.target.value } })
+              }
+            />
+            <GrowingTextarea
+              aria-label="Observation"
+              placeholder="What did you notice?"
+              rows={2}
+              value={draft.body}
+              onChange={(e) =>
+                setDrafts({ ...drafts, [sessionId]: { ...draft, body: e.target.value } })
+              }
+            />
+            <button type="submit" disabled={!draft.title.trim() && !draft.body.trim()}>
+              Save entry
+            </button>
+          </form>
+        )}
+        <p role="status" className="log-message">
+          {message}
+        </p>
+        {!entries.length && (
+          <p className="empty-log">Notes and results you save during lessons will appear here.</p>
+        )}
+        {entries.map((entry) => (
+          <article key={entry.id} className="log-entry">
+            <div className="log-heading">
+              <div>
+                <div className="log-meta">
+                  <span title={entry.sessionTitle}>Session {entry.sessionId}</span>
+                  <time>
+                    {new Date(entry.timestamp).toLocaleString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </time>
                 </div>
-
-                {(entry.originalDna || entry.mutatedDna || entry.mrna) && (
-                  <div className="font-mono text-xs bg-[#FAF9FF] border border-[#EDE9FE] rounded-xl p-2 space-y-0.5 text-[#241C47] break-all">
-                    {entry.originalDna && <div>Orig: {entry.originalDna}</div>}
-                    {entry.mutatedDna && <div>Mut: {entry.mutatedDna}</div>}
-                    {entry.mrna && <div>mRNA: {entry.mrna}</div>}
-                  </div>
-                )}
-
-                {entry.aminoAcids && entry.aminoAcids.length > 0 && (
-                  <div className="text-xs font-mono font-bold text-[#0F8F55]">
-                    Protein: {entry.aminoAcids.join(' – ')}
-                  </div>
-                )}
-
-                {entry.traitOrEffect && (
-                  <p className="text-xs sm:text-sm font-semibold text-[#241C47]">
-                    {entry.traitOrEffect}
-                  </p>
-                )}
-
-                {entry.notes && (
-                  <p className="whitespace-pre-line break-words text-xs text-[#58507A]">{entry.notes}</p>
-                )}
+                <h3>{entry.title}</h3>
               </div>
-            ))}
-
-            {/* Clear all confirmation */}
-            <div className="log-clear flex justify-end">
-              {!confirmClear ? (
+              {pending !== entry.id && (
                 <button
                   type="button"
-                  onClick={() => setConfirmClear(true)}
-                  className="text-xs font-bold text-[#D4235F] underline"
+                  className="log-remove"
+                  aria-label={'Delete entry ' + entry.title}
+                  onClick={() => {
+                    playTapSfx();
+                    setMessage('');
+                    setPending(entry.id);
+                  }}
                 >
-                  Clear all entries
+                  <Trash2 size={15} />
                 </button>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[#D4235F]">Erase all lab notes?</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClearAll();
-                      setConfirmClear(false);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-[#D4235F] text-white text-xs font-extrabold"
-                  >
-                    Yes, clear
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClear(false)}
-                    className="px-3 py-1.5 rounded-lg border border-[#241C47] text-xs font-bold"
-                  >
-                    Cancel
-                  </button>
-                </div>
               )}
             </div>
+            {pending === entry.id && confirmation(entry.id)}
+            {(entry.originalDna ||
+              entry.mutatedDna ||
+              entry.mrna ||
+              !!entry.aminoAcids?.length) && (
+              <dl className="log-sequence">
+                {entry.originalDna && (
+                  <>
+                    <dt>Original DNA</dt>
+                    <dd>{entry.originalDna}</dd>
+                  </>
+                )}
+                {entry.mutatedDna && (
+                  <>
+                    <dt>Edited DNA</dt>
+                    <dd>{entry.mutatedDna}</dd>
+                  </>
+                )}
+                {entry.mrna && (
+                  <>
+                    <dt>mRNA</dt>
+                    <dd>{entry.mrna}</dd>
+                  </>
+                )}
+                {!!entry.aminoAcids?.length && (
+                  <>
+                    <dt>Protein</dt>
+                    <dd>{entry.aminoAcids.join(' – ')}</dd>
+                  </>
+                )}
+              </dl>
+            )}
+            {entry.traitOrEffect && <p className="log-effect">{entry.traitOrEffect}</p>}
+            {entry.notes && <p className="log-notes">{entry.notes}</p>}
+          </article>
+        ))}
+        {entries.length > 0 && (
+          <div className="log-clear">
+            {pending === 'all' ? (
+              confirmation('all')
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMessage('');
+                  setPending('all');
+                }}
+              >
+                Clear all entries
+              </button>
+            )}
           </div>
         )}
       </div>

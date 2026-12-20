@@ -1,5 +1,12 @@
+// Mean rotation per base pair of right-handed B-DNA (about 10.5 pairs per turn).
+export const B_DNA_TWIST = (2 * Math.PI) / 10.5;
+
 export type DnaBase = 'A' | 'T' | 'C' | 'G';
 export type RnaBase = 'A' | 'U' | 'C' | 'G';
+
+// Short illustrative coding segment shared by both organization views.
+export const GENE_EXCERPT: readonly DnaBase[] = ['A', 'T', 'G', 'C', 'C', 'A', 'G', 'A', 'A'];
+export const ORGANIZATION_DNA: readonly DnaBase[] = ['C', 'G', 'A', ...GENE_EXCERPT, 'T', 'A', 'G'];
 
 export interface BaseInfo {
   base: DnaBase;

@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { editCopy, kinds, original, sequenceFeedback } from './mutationLesson';
+import {
+  cases,
+  identifyQuestions,
+  editCopy,
+  kinds,
+  original,
+  sequenceFeedback,
+} from './mutationLesson';
 
 test('recording feedback accepts spaced and lowercase bases and identifies the first error', () => {
   assert.equal(sequenceFeedback('a t gg g a', 'ATGGGA'), '');
@@ -30,4 +37,18 @@ test('all alternative single edits, including insertion at either end, are valid
       }
     }
   }
+});
+
+test('each identification task has its own four options and matches the sequence change', () => {
+  const sets = new Set<string>();
+  for (const [i, question] of identifyQuestions.entries()) {
+    const [before, after, kind] = cases[i];
+    const expected = after.length > before.length ? 1 : after.length < before.length ? 2 : 0;
+    assert.equal(kind, expected);
+    assert.equal(question.options.length, 4);
+    assert.equal(new Set(question.options).size, 4);
+    assert.ok(question.options[question.answerIndex].startsWith(kinds[expected]));
+    sets.add([...question.options].sort().join('|'));
+  }
+  assert.equal(sets.size, cases.length);
 });

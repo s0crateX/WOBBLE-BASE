@@ -1,78 +1,27 @@
+import { useActivity, integer, stringValue, list, optional } from '../hooks/useActivity';
+import { LabModel } from '../components/LabModel';
 import { GrowingTextarea } from '../components/GrowingTextarea';
 import { useRef, useState, type ReactNode } from 'react';
-import {
-  ArrowRight,
-  Baby,
-  Cat,
-  CheckCircle2,
-  LockKeyhole,
-  ShoppingCart,
-  Sprout,
-  Sun,
-  Pencil,
-  BookOpen,
-  ArrowUp,
-  ArrowLeftRight,
-  Plus,
-  Minus,
-  Dna,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, LockKeyhole, Pencil, BookOpen, ArrowUp } from 'lucide-react';
 import { LessonVoice, LessonTitle, VoiceSwitch, type Voice } from '../components/LessonVoice';
 import { useLessonVoice } from '../hooks/useLessonVoice';
 import { useGuidedCheck } from '../components/GuidedCheck';
 import { playSuccessSfx, playErrorSfx } from '../lib/audio';
 import { shuffled, shuffleQuiz } from '../lib/shuffle';
-import { original, kinds, editCopy, sequenceFeedback, type Edit } from '../lib/mutationLesson';
+import {
+  cases,
+  identifyQuestions,
+  original,
+  kinds,
+  editCopy,
+  sequenceFeedback,
+  type Edit,
+} from '../lib/mutationLesson';
 import type { SessionComponentProps } from './types';
 import './anatomy.css';
 import './organization.css';
 import './mutations.css';
 
-const review = [
-  [
-    'Before a cell divides, DNA makes a ____ of itself.',
-    'Copy',
-    'Think about how each new cell gets the same instructions.',
-    'Replication makes a copy of the DNA before division.',
-  ],
-  [
-    'The enzyme that unzips the two DNA strands is ____.',
-    'Helicase',
-    'Which enzyme separates the strands at the fork?',
-    'Helicase separates the two strands of DNA.',
-  ],
-  [
-    'In DNA, adenine always pairs with ____.',
-    'Thymine',
-    'Remember the A–T base pair.',
-    'Adenine pairs with thymine in DNA.',
-  ],
-  [
-    'Each new DNA molecule has one old strand and one ____ strand.',
-    'New',
-    'The original strand serves as a template.',
-    'Each copy keeps one original strand and one new strand.',
-  ],
-  [
-    'If DNA is copied the wrong way, a ____ may happen.',
-    'Mutation',
-    'What do we call a change in the DNA sequence?',
-    'A copying error that remains in the DNA can become a mutation.',
-  ],
-];
-const words = [
-  ['SUN', 'SON', 'U became O. Both words have three letters.'],
-  ['CAT', 'CART', 'Adding R made a four-letter word.'],
-  ['PLANT', 'PANT', 'Removing L left four letters.'],
-];
-const actions = ['Swapped a letter', 'Added a letter', 'Removed a letter'];
-const cases = [
-  [original, 'ATGGGA', 0, 'C became G at position 3. Both sequences have six bases.'],
-  [original, 'ATCAGGA', 1, 'An extra A at position 4 brings the total to seven bases.'],
-  [original, 'ATGGA', 2, 'Removing C at position 3 leaves five bases.'],
-  ['GAG', 'GTG', 0, 'Only the middle base changed. The length stayed the same.'],
-  ['CTAGCT', 'CTAGCCT', 1, 'One extra C increased the length from six to seven.'],
-] as const;
 const cards = [
   [
     'Mutation',
@@ -91,9 +40,17 @@ const cards = [
     'One base is removed. This can also shift the reading frame and change later codons.',
   ],
 ];
-const cardIntro =
-  'Work in pairs. Tap all four cards to explore mutations before building your copies.';
-const buildIntro = 'Tap the base cards in order to build the original sequence. A T C G G A.';
+
+// The preview and the hands-on exercise use the same sequence and edit rules.
+const preview = [
+  original,
+  editCopy('Substitution', 2, 'G').sequence,
+  editCopy('Insertion', 2, 'A').sequence,
+  editCopy('Deletion', 2).sequence,
+];
+
+const cardIntro = 'Open each card to see how the DNA copy changes.';
+const buildIntro = 'Match the original from left to right. Tap A to start.';
 const instructions = [
   'Select a base, then replace it with a different one. Keep six bases.',
   'Choose the arrow where you want to add a base. Then choose a letter.',
@@ -101,7 +58,7 @@ const instructions = [
 ];
 const compare = 'Compare the three copies. Which changes affected the number of bases?';
 const scientist =
-  'A single letter changed in a gene, from GAG to GTG. Red blood cells changed shape. Is this small change worth studying? Why or why not?';
+  'Changing GAG to GTG in the HBB gene changes one amino acid in hemoglobin. Red blood cells can then bend into a sickle shape.';
 const starters = [
   'As a scientist, I think this change is worth studying because',
   'A small change in DNA matters because',
@@ -109,61 +66,26 @@ const starters = [
 const discuss = [
   'How did the sequence change in each copy?',
   'Which changes affected the number of bases? Which did not?',
-  'Did you correct an answer after checking it? What did you change?',
-  'Think of the word pairs. How could one change affect the instructions in DNA?',
+  'How could a single change alter the instructions in DNA?',
 ];
-function activity(
-  prompt: string,
-  options: readonly string[],
-  answerIndex: number,
-  hint: string,
-  explanation: string,
-) {
-  return { prompt, options: [...options], answerIndex, hint, explanation };
-}
-const reviewQuestions = review.map(([prompt, , hint, explanation], i) =>
-  activity(
-    prompt,
-    review.map((r) => r[1]),
-    i,
-    hint,
-    explanation,
-  ),
-);
-const wordQuestions = words.map(([a, b, why], i) =>
-  activity(
-    'Compare ' + a.split('').join(' ') + ' and ' + b.split('').join(' ') + '. What changed?',
-    actions,
-    i,
-    'Count the letters, then compare their positions.',
-    why,
-  ),
-);
-const identifyQuestions = cases.map(([a, b, i, why]) =>
-  activity(
-    a.split('').join(' ') + ' changes to ' + b.split('').join(' ') + '. Which mutation is it?',
-    kinds,
-    i,
-    'Count both sequences. If they have the same length, look for a replacement.',
-    why,
-  ),
-);
 
-function useRound(source: typeof reviewQuestions, voice: Voice) {
+function useRound(source: typeof identifyQuestions, voice: Voice, onCheer?: (msg: string) => void) {
   const [questions] = useState(() => shuffleQuiz(source));
-  const [index, setIndex] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [index, setIndex] = useActivity('index', 0, integer(source.length - 1));
+  const [answer, setAnswer] = useActivity('answer', '', stringValue);
+  const selected = questions[index].options.indexOf(answer);
+  const picked = selected === -1 ? null : selected;
   const q = questions[index];
   const correct = picked === q.answerIndex;
   const done = correct && index === questions.length - 1;
-  const feedback = q.prompt.includes('____')
-    ? q.explanation
-    : q.options[q.answerIndex] + '. ' + q.explanation;
+  const feedback = q.options[q.answerIndex] + '. ' + q.explanation;
   const prompt = correct ? feedback : picked === null ? q.prompt : 'Try again. ' + q.hint;
   function choose(i: number) {
-    setPicked(i);
+    setAnswer(q.options[i]);
     if (i === q.answerIndex) {
+      if (index === questions.length - 1) window.scrollTo(0, 0);
       playSuccessSfx();
+      onCheer?.(index === questions.length - 1 ? 'All 5 mutations spotted!' : 'Spot on!');
       voice.read(feedback);
     } else {
       playErrorSfx();
@@ -172,12 +94,13 @@ function useRound(source: typeof reviewQuestions, voice: Voice) {
   }
   function advance() {
     setIndex(index + 1);
-    setPicked(null);
+    setAnswer('');
     voice.read(questions[index + 1].prompt);
     window.scrollTo(0, 0);
   }
   return { q, correct, done, index, picked, choose, advance, prompt, total: questions.length };
 }
+
 function Round({
   round,
   title,
@@ -208,22 +131,18 @@ function Round({
         max={total}
         value={index + Number(correct)}
       />
-      {children ?? (
-        <div className="mut-sentence">
-          {q.prompt.split('____')[0]}
-          <strong>{correct ? q.options[q.answerIndex].toLowerCase() : '____'}</strong>
-          {q.prompt.split('____')[1]}
-        </div>
-      )}
+      {children}
       {guide}
       {!correct && (
-        <div className={'lesson-choices ' + (children ? 'single' : 'mut-review')}>
+        <div className="lesson-choices single">
           {q.options.map((v, i) => (
             <button
               key={v}
+              data-letter={'ABCD'[i]}
               data-result={picked === i ? 'wrong' : undefined}
               onClick={() => choose(i)}
             >
+              <b>{'ABCD'[i]}</b>
               {v}
             </button>
           ))}
@@ -236,10 +155,11 @@ function Round({
               Continue <ArrowRight />
             </button>
           )}
-      {footer}
+      {!correct && footer}
     </section>
   );
 }
+
 function Discussion({ items }: { items: string[] }) {
   return (
     <details className="discussion">
@@ -252,60 +172,9 @@ function Discussion({ items }: { items: string[] }) {
     </details>
   );
 }
-function WordPair({ index, solved }: { index: number; solved: boolean }) {
-  const [a, b] = words[index];
-  function emphasize(word: string, position: number) {
-    if (!solved || position < 0) return word;
-    return (
-      <span>
-        {word.slice(0, position)}
-        <mark>{word[position]}</mark>
-        {word.slice(position + 1)}
-      </span>
-    );
-  }
-  const [Before, After] = [
-    [Sun, Baby],
-    [Cat, ShoppingCart],
-    [Sprout, Sprout],
-  ][index];
-  return (
-    <div className="mut-word">
-      <div>
-        <Before />
-        {emphasize(a, index === 1 ? -1 : 1)}
-      </div>
-      <ArrowRight />
-      <div>
-        {index === 2 ? (
-          <svg aria-hidden="true" viewBox="0 0 40 40">
-            <path
-              d="M10 3H30L35 36H23L20 16L17 36H5Z M10 8H30"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinejoin="round"
-            />
-          </svg>
-        ) : (
-          <After />
-        )}
-        {emphasize(b, [1, 2, -1][index])}
-      </div>
-    </div>
-  );
-}
-function Sequence({
-  text,
-  active = -1,
-  gap = -1,
-}: {
-  text: string;
-  active?: number;
-  gap?: number;
-}) {
+
+function Sequence({ text, active = -1 }: { text: string; active?: number }) {
   const letters = text.split('');
-  if (gap >= 0) letters.splice(gap, 0, '');
   return (
     <div className="mut-sequence" role="img" aria-label={text.split('').join(' ')}>
       {letters.map((base, i) => (
@@ -316,6 +185,7 @@ function Sequence({
     </div>
   );
 }
+
 function quizIllustration(prompt: string) {
   const sequences = prompt.match(/\b[ATCG](?: [ATCG]){2,}\b/g);
   if (sequences?.length !== 2) return;
@@ -347,7 +217,6 @@ function CardReference() {
     </details>
   );
 }
-const symbols = [Dna, ArrowLeftRight, Plus, Minus];
 
 function CellChange() {
   return (
@@ -394,38 +263,85 @@ function CellChange() {
   );
 }
 
-type Phase = 'cards' | 'build' | 'edit' | 'table' | 'identify';
+function isEdit(v: unknown): v is Edit {
+  return (
+    !!v &&
+    typeof v === 'object' &&
+    'sequence' in v &&
+    stringValue(v.sequence) &&
+    'action' in v &&
+    stringValue(v.action) &&
+    'position' in v &&
+    integer(6)(v.position)
+  );
+}
+
+type Phase = 'cards' | 'build' | 'edit' | 'table';
+
 export default function Session5Mutations(props: SessionComponentProps) {
-  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked } = props;
+  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked, onCheer } =
+    props;
   const [step, setStep] = useState(0);
-  const voice = useLessonVoice(narrationOn, review[0][0]);
-  const guide = <LessonVoice voice={voice} on={narrationOn} />;
-  const reviewRound = useRound(reviewQuestions, voice);
-  const wordRound = useRound(wordQuestions, voice);
-  const identify = useRound(identifyQuestions, voice);
-  const [phase, setPhase] = useState<Phase>('cards');
-  const [seen, setSeen] = useState<number[]>([]);
-  const [selectedCard, setSelectedCard] = useState<number | null>(null);
-  const [built, setBuilt] = useState(0);
+  const [phase, setPhase] = useActivity<Phase>(
+    'phase',
+    'cards',
+    (v): v is Phase => v === 'cards' || v === 'build' || v === 'edit' || v === 'table',
+  );
+  const [seen, setSeen] = useActivity<number[]>('seen', [], list(integer(3)));
+  const [selectedCard, setSelectedCard] = useActivity<number | null>(
+    'selectedCard',
+    null,
+    optional(integer(3)),
+  );
+  const [built, setBuilt] = useActivity('built', 0, integer(6));
   const [baseBank] = useState(() => shuffled(['A', 'T', 'C', 'G']));
-  const [mode, setMode] = useState(0);
-  const [position, setPosition] = useState<number | null>(null);
-  const [copies, setCopies] = useState<(Edit | null)[]>([null, null, null]);
-  const [draft, setDraft] = useState<Edit | null>(null);
-  const [written, setWritten] = useState('');
+  const [mode, setMode] = useActivity('mode', 0, integer(2));
+  const [position, setPosition] = useActivity<number | null>(
+    'position',
+    null,
+    optional(integer(6)),
+  );
+  const [previewCopy, setPreviewCopy] = useActivity('previewCopy', 0, integer(2));
+  const [copies, setCopies] = useActivity<(Edit | null)[]>(
+    'copies',
+    [null, null, null],
+    list(optional(isEdit), 3),
+  );
+  const [draft, setDraft] = useActivity<Edit | null>('draft', null, optional(isEdit));
+  const [written, setWritten] = useActivity('written', '', stringValue);
   const [error, setError] = useState('');
   const input = useRef<HTMLTextAreaElement>(null);
-  const [logged, setLogged] = useState('');
-  const [starter, setStarter] = useState(0);
-  const [note, setNote] = useState('');
-  const [saved, setSaved] = useState('');
-  const [shared, setShared] = useState(false);
+  const [logged, setLogged] = useActivity('logged', '', stringValue);
+  const [starter, setStarter] = useActivity('starter', 0, integer(starters.length - 1));
+  const [note, setNote] = useActivity('note', '', stringValue);
+  const [saved, setSaved] = useActivity('saved', '', stringValue);
   const kind = kinds[mode];
   const inserting = mode === 1;
   const reflection = starters[starter] + ' ' + note.trim();
   const table = copies
     .map((v, i) => (v ? kinds[i] + ' · ' + v.action + ' · ' + v.sequence.split('').join(' ') : ''))
     .join('\n');
+
+  const recordPrompt = 'Enter the copy below or write it on paper.';
+  const labPrompt = {
+    cards: selectedCard === null ? cardIntro : cards[selectedCard][1],
+    build:
+      built === original.length
+        ? 'Original complete. Make three separate copies.'
+        : built
+          ? 'Choose base ' + (built + 1) + '.'
+          : buildIntro,
+    edit: draft
+      ? error || recordPrompt
+      : position === null
+        ? instructions[mode]
+        : selectionPrompt(position),
+    table: compare,
+  }[phase];
+
+  const voice = useLessonVoice(narrationOn, labPrompt);
+  const guide = <LessonVoice voice={voice} on={narrationOn} />;
+  const identify = useRound(identifyQuestions, voice, onCheer);
   const quiz = useGuidedCheck(
     props,
     voice,
@@ -441,44 +357,27 @@ export default function Session5Mutations(props: SessionComponentProps) {
     </details>,
     quizIllustration,
   );
-  const max = Math.max(props.checkpoint?.unlocked ?? 0, teacherUnlocked
-    ? 4
-    : !reviewRound.done
-      ? 0
-      : !wordRound.done
-        ? 1
-        : !identify.done || logged !== table
-          ? 2
-          : shared
-            ? 4
-            : 3);
-  const recordPrompt =
-    'Write your new sequence below or on paper. Check the order before recording it.';
-  const labPrompt = {
-    cards: selectedCard === null ? cardIntro : cards[selectedCard][1],
-    build:
-      built === original.length ? 'Original complete. Make three separate copies.' : buildIntro,
-    edit: draft
-      ? error || recordPrompt
-      : position === null
-        ? instructions[mode]
-        : selectionPrompt(position),
-    table: compare,
-    identify: identify.prompt,
-  }[phase];
+
+  const exploreDone = copies.every(Boolean) && logged === table;
+  const max = Math.max(
+    props.checkpoint?.unlocked ?? 0,
+    teacherUnlocked ? 2 : !exploreDone ? 0 : !identify.done ? 1 : 2,
+  );
+
   function go(n: number) {
-    if (n === step || (n > max && !(step === 3 && n === 4))) return;
-    if (n === 4) setShared(true);
-    if (step === 5) quiz.resetScore();
+    if (n === step || (!teacherUnlocked && n > max)) return;
+    if (step === 3) quiz.resetScore();
     setStep(n);
-    voice.read([reviewRound.prompt, wordRound.prompt, labPrompt, scientist, quiz.prompt][n]);
+    voice.read([labPrompt, identify.prompt, quiz.prompt][n]);
     window.scrollTo(0, 0);
   }
-  function move(next: Phase, caption: string) {
-    setPhase(next);
+
+  function move(nextPhase: Phase, caption: string) {
+    setPhase(nextPhase);
     voice.read(caption);
     window.scrollTo(0, 0);
   }
+
   function selectionPrompt(i: number) {
     if (inserting)
       return i === 6
@@ -490,10 +389,12 @@ export default function Session5Mutations(props: SessionComponentProps) {
       ? 'Remove ' + original[i] + ' at position ' + (i + 1) + '?'
       : 'Choose a replacement for ' + original[i] + ' at position ' + (i + 1) + '.';
   }
+
   function selectPosition(i: number) {
     setPosition(i);
     voice.read(selectionPrompt(i));
   }
+
   function edit(i: number) {
     setError('');
     setMode(i);
@@ -502,12 +403,15 @@ export default function Session5Mutations(props: SessionComponentProps) {
     setPosition(null);
     move('edit', instructions[i]);
   }
+
   function make(pos: number, base?: string) {
     setDraft(editCopy(kind, pos, base));
+    window.scrollTo(0, 0);
     setWritten('');
     voice.read(recordPrompt);
     playSuccessSfx();
   }
+
   function record() {
     if (!draft) return;
     const feedback = sequenceFeedback(written, draft.sequence);
@@ -518,13 +422,16 @@ export default function Session5Mutations(props: SessionComponentProps) {
       voice.read(feedback);
       return;
     }
-    const next = copies.map((c, i) => (i === mode ? draft : c));
-    setCopies(next);
+    const nextCopies = copies.map((c, i) => (i === mode ? draft : c));
+    setCopies(nextCopies);
     playSuccessSfx();
-    const empty = next.indexOf(null);
-    if (empty < 0) move('table', compare);
-    else edit(empty);
+    const empty = nextCopies.indexOf(null);
+    if (empty < 0) {
+      onCheer('All 3 mutated copies built!');
+      move('table', compare);
+    } else edit(empty);
   }
+
   function baseKey(v: string) {
     if (phase === 'build') {
       if (v !== original[built]) {
@@ -541,7 +448,8 @@ export default function Session5Mutations(props: SessionComponentProps) {
       );
     } else if (position !== null) make(position, v);
   }
-  function next(label: string, click: () => void) {
+
+  function nextBtn(label: string, click: () => void) {
     return (
       <button className="lesson-next" onClick={click}>
         {label}
@@ -549,6 +457,7 @@ export default function Session5Mutations(props: SessionComponentProps) {
       </button>
     );
   }
+
   const baseKeys = (
     <div className="mut-keys">
       {baseBank
@@ -562,100 +471,78 @@ export default function Session5Mutations(props: SessionComponentProps) {
         ))}
     </div>
   );
+
   return (
     <div className="anatomy organization mutations">
       <div className="flex items-center justify-between gap-2">
-        <LessonTitle lesson={props} />
+        <LessonTitle lesson={{ ...props, cheerMessage: null }} />
         <VoiceSwitch on={narrationOn} toggle={onToggleNarration} />
       </div>
       <nav aria-label="Lesson activities" className="org-progress">
-        {[...session.stepLabels, 'Check'].map((label, i) => (
-          <button
-            key={label}
-            aria-label={label}
-            disabled={i > max}
-            aria-current={Math.min(4, step) === i ? 'step' : undefined}
-            onClick={() => go(i)}
-          >
-            {i > max ? (
-              <LockKeyhole size={12} />
-            ) : i < step ? (
-              <CheckCircle2 size={14} />
-            ) : (
-              <b>{i + 1}</b>
-            )}
-            {label}
-          </button>
-        ))}
+        {session.stepLabels.map((label, i) => {
+          const locked = !teacherUnlocked && i > max;
+          const completed = step === 3 || (i === 0 && exploreDone) || (i === 1 && identify.done);
+          return (
+            <button
+              key={label}
+              aria-label={label}
+              disabled={locked}
+              data-done={completed && Math.min(2, step) !== i}
+              aria-current={Math.min(2, step) === i ? 'step' : undefined}
+              onClick={() => go(i)}
+            >
+              {locked ? (
+                <LockKeyhole size={13} />
+              ) : completed ? (
+                <CheckCircle2 size={14} />
+              ) : (
+                <b>{i + 1}</b>
+              )}
+              {label}
+            </button>
+          );
+        })}
       </nav>
-      {step === 0 && (
-        <Round
-          round={reviewRound}
-          title="Complete the sentence"
-          guide={
-            <LessonVoice
-              voice={
-                reviewRound.picked === null
-                  ? {
-                      ...voice,
-                      caption: 'Choose the missing word. Write the complete sentence on paper.',
-                    }
-                  : voice
-              }
-              on={narrationOn}
-            />
-          }
-          finish={
-            <>
-              <Discussion
-                items={['Which sentence was hardest? Why?', 'What do you think a mutation is?']}
-              />
-              {next('Spot the change', () => go(1))}
-            </>
-          }
-        />
-      )}
-      {step === 1 && (
-        <Round
-          round={wordRound}
-          title="Spot the change!"
-          guide={
-            <LessonVoice
-              voice={
-                wordRound.picked === null
-                  ? {
-                      ...voice,
-                      caption: 'Work in pairs. Write what changed between the two words.',
-                    }
-                  : voice
-              }
-              on={narrationOn}
-            />
-          }
-          finish={
-            <>
-              <Discussion
-                items={[
-                  'How did each word’s meaning change?',
-                  'DNA uses A, T, C and G. What might happen if one letter changes?',
-                ]}
-              />
-              {next('Open Mutation Makers', () => go(2))}
-            </>
-          }
-        >
-          <WordPair index={wordRound.index} solved={wordRound.correct} />
-        </Round>
-      )}
-      {step === 2 && phase === 'cards' && (
+
+      {step === 0 && phase === 'cards' && (
         <section className="lesson-panel org-sheet">
           <div className="lesson-heading">
             <h2>Explore mutations</h2>
             <span>{seen.length} of 4 opened</span>
           </div>
+          <LabModel
+            lesson={props}
+            title="Mutation preview"
+            model={{
+              kind: 'mutation',
+              before: preview[0],
+              after: preview[selectedCard ?? 0],
+              active: selectedCard ? 2 : -1,
+            }}
+            legend={
+              selectedCard
+                ? ['', 'C → G at position 3', 'A added at position 3', 'C removed at position 3'][
+                    selectedCard
+                  ]
+                : 'Read the purple strand from left to right.'
+            }
+          >
+            <div className="mut-board">
+              <span>Original DNA</span>
+              <Sequence
+                text={original}
+                active={selectedCard === 1 || selectedCard === 3 ? 2 : -1}
+              />
+              <span>Copy</span>
+              <Sequence
+                text={preview[selectedCard ?? 0]}
+                active={selectedCard === 1 || selectedCard === 2 ? 2 : -1}
+              />
+            </div>
+          </LabModel>
+          {guide}
           <div className="mut-concepts">
             {cards.map(([title], i) => {
-              const Icon = symbols[i];
               return (
                 <button
                   key={title}
@@ -664,47 +551,59 @@ export default function Session5Mutations(props: SessionComponentProps) {
                   aria-label={title}
                   onClick={() => {
                     setSelectedCard(i);
-                    if (!seen.includes(i)) setSeen([...seen, i]);
+                    if (!seen.includes(i)) {
+                      const nextSeen = [...seen, i];
+                      setSeen(nextSeen);
+                      if (nextSeen.length === 4) onCheer('All four cards explored!');
+                    }
                     voice.read(title + '. ' + cards[i][1]);
                   }}
                 >
-                  <span className="mut-symbol">
-                    <Icon size={19} />
-                    {seen.includes(i) && <CheckCircle2 size={16} />}
+                  <span>
+                    {title}
+                    {seen.includes(i) && <CheckCircle2 size={13} aria-hidden />}
                   </span>
-                  <span>{title}</span>
-                  <Sequence
-                    text={['ATCG', 'ATGG', 'ATACG', 'ATG'][i]}
-                    gap={i === 3 ? 2 : -1}
-                    active={[-1, 2, 2, -1][i]}
-                  />
                   <small>{['Original example', 'Replace C with G', 'Add A', 'Remove C'][i]}</small>
                 </button>
               );
             })}
           </div>
-          {guide}
-          {seen.length === 4 && next('Build the original', () => move('build', buildIntro))}
+          {(seen.length === 4 || teacherUnlocked) &&
+            nextBtn('Build the original', () => move('build', buildIntro))}
         </section>
       )}
-      {step === 2 && phase === 'build' && (
+
+      {step === 0 && phase === 'build' && (
         <section className="lesson-panel org-sheet">
           <div className="lesson-heading">
             <h2>Build the original</h2>
             <span>{built} of 6 bases</span>
           </div>
-          <div className="mut-board">
-            <span>Original DNA</span>
-            <Sequence text={original} active={built} />
-            <span>Your sequence</span>
-            <Sequence text={original.slice(0, built).padEnd(6, '·')} active={built} />
-          </div>
+          <LabModel
+            lesson={props}
+            title="DNA template and copy"
+            model={{
+              kind: 'mutation',
+              before: original,
+              after: original.slice(0, built),
+              active: built,
+              building: true,
+            }}
+          >
+            <div className="mut-board">
+              <span>Original DNA</span>
+              <Sequence text={original} active={built} />
+              <span>Your sequence</span>
+              <Sequence text={original.slice(0, built).padEnd(6, '·')} active={built} />
+            </div>
+          </LabModel>
           {guide}
-          {built === 6 ? next('Make three copies', () => edit(0)) : baseKeys}
+          {built === 6 ? nextBtn('Make three copies', () => edit(0)) : baseKeys}
           <CardReference />
         </section>
       )}
-      {step === 2 && phase === 'edit' && (
+
+      {step === 0 && phase === 'edit' && (
         <section className="lesson-panel org-sheet">
           <div className="lesson-heading">
             <h2>
@@ -721,32 +620,41 @@ export default function Session5Mutations(props: SessionComponentProps) {
               </li>
             ))}
           </ol>
-          <div className={inserting && !draft ? 'mut-board mut-insert' : 'mut-board'}>
-            <span>{inserting && !draft ? 'Choose an insertion point' : 'Original · 6 bases'}</span>
-            {!draft && !inserting ? (
-              <div className="mut-keys">
-                {original.split('').map((v, i) => (
-                  <button
-                    key={i}
-                    data-base={v}
-                    aria-pressed={position === i}
-                    aria-label={'Base ' + (i + 1) + ' ' + v}
-                    onClick={() => selectPosition(i)}
-                  >
-                    {v}
-                    <small>{i + 1}</small>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <Sequence
-                text={original}
-                gap={inserting && draft ? draft.position : -1}
-                active={!inserting && draft ? draft.position : -1}
-              />
-            )}
-            {inserting && !draft && (
-              <>
+          <LabModel
+            lesson={props}
+            title={kind}
+            model={{
+              kind: 'mutation',
+              before: original,
+              after: draft?.sequence ?? original,
+              active: draft?.position ?? (inserting ? -1 : (position ?? -1)),
+            }}
+            legend={draft?.action}
+            keepDiagram={!draft}
+          >
+            <div className={inserting && !draft ? 'mut-board mut-insert' : 'mut-board'}>
+              <span>
+                {inserting && !draft ? 'Choose an insertion point' : 'Original · 6 bases'}
+              </span>
+              {!draft && !inserting ? (
+                <div className="mut-keys">
+                  {original.split('').map((v, i) => (
+                    <button
+                      key={i}
+                      data-base={v}
+                      aria-pressed={position === i}
+                      aria-label={'Base ' + (i + 1) + ' ' + v}
+                      onClick={() => selectPosition(i)}
+                    >
+                      {v}
+                      <small>{i + 1}</small>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <Sequence text={original} active={!inserting && draft ? draft.position : -1} />
+              )}
+              {inserting && !draft && (
                 <div className="mut-keys mut-gaps">
                   {Array.from({ length: 7 }, (_, i) => (
                     <button
@@ -760,21 +668,17 @@ export default function Session5Mutations(props: SessionComponentProps) {
                     </button>
                   ))}
                 </div>
-              </>
-            )}
-            {draft && (
-              <>
-                <span>
-                  {draft.action} · {draft.sequence.length} bases
-                </span>
-                <Sequence
-                  text={draft.sequence}
-                  gap={mode === 2 ? draft.position : -1}
-                  active={mode === 2 ? -1 : draft.position}
-                />
-              </>
-            )}
-          </div>
+              )}
+              {draft && (
+                <>
+                  <span>
+                    {draft.action} · {original.length} → {draft.sequence.length} bases
+                  </span>
+                  <Sequence text={draft.sequence} active={mode === 2 ? -1 : draft.position} />
+                </>
+              )}
+            </div>
+          </LabModel>
           {guide}
           {draft ? (
             <>
@@ -804,17 +708,17 @@ export default function Session5Mutations(props: SessionComponentProps) {
                       voice.read(recordPrompt);
                     }
                   }}
-                  placeholder="Type here or write on paper"
+                  placeholder="Enter DNA bases"
                 />
               </label>
-              {next(written.trim() ? 'Check and record' : 'I wrote it on paper', record)}
+              {nextBtn(written.trim() ? 'Check and record' : 'I wrote it on paper', record)}
               <button className="mut-secondary" onClick={() => edit(mode)}>
                 Try a different edit
               </button>
             </>
           ) : (
             position !== null &&
-            (mode === 2 ? next('Remove selected base', () => make(position)) : baseKeys)
+            (mode === 2 ? nextBtn('Remove selected base', () => make(position)) : baseKeys)
           )}
           {!draft && <CardReference />}
           {copies.every(Boolean) && (
@@ -824,22 +728,58 @@ export default function Session5Mutations(props: SessionComponentProps) {
           )}
         </section>
       )}
-      {step === 2 && phase === 'table' && (
+
+      {step === 0 && phase === 'table' && (
         <section className="lesson-panel org-sheet">
           <div className="lesson-heading">
             <h2>Compare your copies</h2>
             <span>3 of 3</span>
           </div>
-          <div className="mut-board">
-            <span>Original DNA</span>
-            <Sequence text={original} />
-          </div>
+
+          {copies[previewCopy] && (
+            <>
+              <div className="clue-switch" role="group" aria-label="Compare DNA copies">
+                {kinds.map((k, i) => (
+                  <button
+                    key={k}
+                    aria-pressed={previewCopy === i}
+                    onClick={() => setPreviewCopy(i)}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+              <LabModel
+                lesson={props}
+                title="DNA comparison"
+                model={{
+                  kind: 'mutation',
+                  before: original,
+                  after: copies[previewCopy].sequence,
+                  active: copies[previewCopy].position,
+                }}
+              >
+                <div className="mut-board">
+                  <span>Original</span>
+                  <Sequence
+                    text={original}
+                    active={previewCopy === 1 ? -1 : copies[previewCopy].position}
+                  />
+                  <span>{copies[previewCopy].action}</span>
+                  <Sequence
+                    text={copies[previewCopy].sequence}
+                    active={previewCopy === 2 ? -1 : copies[previewCopy].position}
+                  />
+                </div>
+              </LabModel>
+            </>
+          )}
           <table className="mut-table" aria-label="Your three DNA copies">
             <thead>
               <tr>
-                <th>Type of mutation</th>
-                <th>What I did</th>
-                <th>Mutated sequence</th>
+                <th>Mutation</th>
+                <th>Edit</th>
+                <th>Copy</th>
               </tr>
             </thead>
             <tbody>
@@ -874,28 +814,29 @@ export default function Session5Mutations(props: SessionComponentProps) {
           </table>
           {guide}
           <Discussion items={discuss} />
-          {next(
-            logged === table ? 'Step 2 · Identify changes' : 'Save table and start Step 2',
-            () => {
-              if (logged !== table) {
-                onAddLabEntry({
-                  sessionId: 5,
-                  sessionTitle: session.title,
-                  title: 'Mutation Makers comparison table',
-                  originalDna: original,
-                  notes: table,
-                });
-                setLogged(table);
-              }
-              move('identify', identify.prompt);
-            },
-          )}
+          {nextBtn(logged === table ? 'Identify changes' : 'Save table and continue', () => {
+            if (logged !== table) {
+              onAddLabEntry({
+                sessionId: 5,
+                sessionTitle: session.title,
+                title: 'Mutation Makers comparison table',
+                originalDna: original,
+                notes: table,
+              });
+              setLogged(table);
+              onCheer('Table saved to Lab Log!');
+            }
+            setStep(1);
+            voice.read(identify.prompt);
+            window.scrollTo(0, 0);
+          })}
         </section>
       )}
-      {step === 2 && phase === 'identify' && (
+
+      {step === 1 && (
         <Round
           round={identify}
-          title="Which mutation is it?"
+          title={identify.done ? 'Mutation effects' : 'Which mutation is it?'}
           guide={
             <LessonVoice
               voice={
@@ -907,84 +848,102 @@ export default function Session5Mutations(props: SessionComponentProps) {
             />
           }
           footer={
-            <button className="mut-secondary" onClick={() => move('table', compare)}>
-              Review my table
-            </button>
+            copies.every(Boolean) && (
+              <button
+                className="mut-secondary"
+                onClick={() => {
+                  setStep(0);
+                  move('table', compare);
+                }}
+              >
+                Review my table
+              </button>
+            )
           }
           finish={
-            <>
+            <div className="mut-finish">
               <p>
                 A gene mutation affects a gene. A chromosomal mutation can affect a larger section
                 or the number of chromosomes. Changes may be harmful, helpful or have no noticeable
                 effect.
               </p>
-              <Discussion items={discuss} />
-              {next('I am a scientist', () => go(3))}
-            </>
+              <LabModel
+                illustration
+                lesson={props}
+                title="Red blood cells"
+                model={{ kind: 'redCells' }}
+                legend={
+                  <span className="model-pair">
+                    <span>GAG · Disc</span>
+                    <span>GTG · Sickle</span>
+                  </span>
+                }
+              >
+                <CellChange />
+              </LabModel>
+              <p>{scientist}</p>
+              <details className="discussion">
+                <summary>Lab Log reflection (optional)</summary>
+                <div className="space-y-2 pt-2">
+                  <div className="mut-starters" role="group" aria-label="Sentence starters">
+                    {starters.map((v, i) => (
+                      <button key={v} aria-pressed={starter === i} onClick={() => setStarter(i)}>
+                        {v}…
+                      </button>
+                    ))}
+                  </div>
+                  <GrowingTextarea
+                    rows={2}
+                    value={note}
+                    maxLength={500}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Write your reason or share aloud."
+                  />
+                </div>
+              </details>
+              {nextBtn(
+                note.trim() && reflection !== saved
+                  ? 'Save note and start check'
+                  : 'Start knowledge check',
+                () => {
+                  if (note.trim() && saved !== reflection) {
+                    onAddLabEntry({
+                      sessionId: 5,
+                      sessionTitle: session.title,
+                      title: 'I am a scientist',
+                      originalDna: 'GAG',
+                      mutatedDna: 'GTG',
+                      notes: reflection,
+                    });
+                    setSaved(reflection);
+                  }
+                  go(2);
+                },
+              )}
+            </div>
           }
         >
-          <div className="mut-board">
-            <span>Step 2 · Original</span>
-            <Sequence text={cases[identify.index][0]} />
-            <span>Changed copy</span>
-            <Sequence text={cases[identify.index][1]} />
-          </div>
-        </Round>
-      )}
-      {step === 3 && (
-        <section className="lesson-panel org-sheet mut-scientist">
-          <div className="lesson-heading">
-            <h2>I am a scientist</h2>
-            <span>Red blood cells</span>
-          </div>
-          <CellChange />
-          {guide}
-          <div className="mut-starters" role="group" aria-label="Sentence starters">
-            {starters.map((v, i) => (
-              <button
-                key={v}
-                aria-pressed={starter === i}
-                onClick={() => {
-                  setStarter(i);
-                  voice.read(scientist + ' ' + v + '…');
-                }}
-              >
-                {v}…
-              </button>
-            ))}
-          </div>
-          <label>
-            Finish your sentence
-            <GrowingTextarea
-              rows={2}
-              value={note}
-              maxLength={500}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Write your reason or share it aloud."
-            />
-          </label>
-          {next(
-            note.trim() && reflection !== saved
-              ? 'Save reflection and start check'
-              : note.trim()
-                ? 'Start knowledge check'
-                : 'I shared my answer aloud',
-            () => {
-              if (note.trim() && saved !== reflection) {
-                onAddLabEntry({
-                  sessionId: 5,
-                  sessionTitle: session.title,
-                  title: 'I am a scientist',
-                  originalDna: 'GAG',
-                  mutatedDna: 'GTG',
-                  notes: reflection,
-                });
-                setSaved(reflection);
-              }
-              go(4);
-            },
+          {!identify.done && (
+            <LabModel
+              illustration
+              lesson={props}
+              title="Compare the sequences"
+              model={{
+                kind: 'mutation',
+                before: cases[identify.index][0],
+                after: cases[identify.index][1],
+                active: -1,
+              }}
+            >
+              <div className="mut-board">
+                <span>Original DNA</span>
+                <Sequence text={cases[identify.index][0]} />
+                <span>Changed copy</span>
+                <Sequence text={cases[identify.index][1]} />
+              </div>
+            </LabModel>
           )}
-        </section>
+        </Round>
       )}
       {quiz.content}
     </div>

@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { DNA_BASE_INFO, type DnaBase } from '../lib/genetics';
+import { B_DNA_TWIST, DNA_BASE_INFO, type DnaBase } from '../lib/genetics';
 import { detectSoftwareWebGL } from '../hooks/usePWA';
 
 export type DnaPartKind = 'phosphate' | 'sugar' | 'base' | 'hbond' | 'nucleotide';
@@ -260,7 +260,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: true,
         powerPreference: 'high-performance',
         alpha: true,
       });
@@ -302,7 +302,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     scene.environmentIntensity = 0.52;
     pmrem.dispose();
 
-    // Balanced studio lighting: warm key + cool sky fill + subtle violet rim
+    // Balanced studio lighting: warm key + cool sky fill + cool edge lighting
     const hemi = new THREE.HemisphereLight('#E0F2FE', '#EDE9FE', 1.05);
     scene.add(hemi);
 
@@ -310,7 +310,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     keyLight.position.set(6, 9, 8);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight('#A78BFA', 1.1);
+    const rimLight = new THREE.DirectionalLight('#91DDFF', 1.35);
     rimLight.position.set(-7, -2, -6);
     scene.add(rimLight);
 
@@ -518,18 +518,6 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       helixGroup.add(sp);
     });
 
-    // Nucleotide spotlight halo (wraps 1 PO4 + 1 Deoxyribose + 1 Base on rung #4)
-    const nucHaloGeo = new THREE.TorusGeometry(0.98, 0.048, 12, 32);
-    const nucHaloMat = new THREE.MeshStandardMaterial({
-      color: '#FF4FA3',
-      emissive: '#FF4FA3',
-      emissiveIntensity: 0.55,
-      roughness: 0.2,
-    });
-    const nucHalo = new THREE.Mesh(nucHaloGeo, nucHaloMat);
-    nucHalo.visible = false;
-    helixGroup.add(nucHalo);
-
     const interactables: THREE.Object3D[] = [
       sugarInst,
       sugarOxyInst,
@@ -548,7 +536,15 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       })),
     );
     const labelMeshes = Object.values(badgeInsts);
-    for (const mesh of labelMeshes) mesh.userData = { partKind: 'base', labels: [] };
+    for (const mesh of labelMeshes) {
+      mesh.userData = { partKind: 'base', labels: [] };
+      // Annotations should stay legible over transparent, dimmed atoms.
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      material.transparent = true;
+      material.depthWrite = false;
+      material.depthTest = false;
+      mesh.renderOrder = 3;
+    }
     const facing = new THREE.Quaternion();
     const forward = new THREE.Vector3();
 
@@ -556,18 +552,27 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       facing.copy(helixGroup.quaternion).invert().multiply(camera.quaternion);
       forward.set(0, 0, 1).applyQuaternion(facing);
       for (const mesh of labelMeshes) mesh.count = 0;
+      const selection = propsRef.current.selectedPart;
+      const flat = currentUntwist > 0.92;
+      // Reserve letters for reading the ladder or inspecting bases.
+      const showBases = flat || selection?.kind === 'base' || selection?.kind === 'nucleotide';
+      for (const end of [sprite5A, sprite3A, sprite3B, sprite5B]) {
+        end.visible = ((flat || !selection) && Math.abs(forward.y) < 0.45 &&
+          Math.abs(end.position.x * forward.x + end.position.z * forward.z) < radius * 0.94);
+      }
+      if (!showBases || Math.abs(forward.y) > 0.68) return;
       for (const label of labels) {
         const { anchor, base, highlighted } = label;
         // Skip end-on pairs before their two letters overlap.
         if (Math.abs(anchor.x * forward.x + anchor.z * forward.z) >
             0.84 * Math.hypot(anchor.x, anchor.z)) continue;
-        const selection=propsRef.current.selectedPart;
+        if (selection?.kind === 'nucleotide' && !highlighted) continue;
         if(selection?.base && selection.base!==base && selection.pairIndex!==label.pairIndex) continue;
         const mesh = badgeInsts[base];
         const slot = mesh.count++;
         mesh.userData.labels[slot] = label;
         _pos.copy(anchor).addScaledVector(forward, 0.48);
-        _scale.setScalar(highlighted ? 1.13 : 1);
+        _scale.setScalar(selection?.kind === 'nucleotide' ? 1 : flat ? 0.88 : 0.94);
         mesh.setMatrixAt(slot, _mat.compose(_pos, facing, _scale));
       }
       for (const mesh of labelMeshes) {
@@ -610,7 +615,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     }
 
     function updateMoleculeTransforms(untwistVal: number) {
-      const twistPerStep = THREE.MathUtils.lerp(0.56, 0.0, untwistVal);
+      const twistPerStep = THREE.MathUtils.lerp(B_DNA_TWIST, 0.0, untwistVal);
       const sel = propsRef.current.selectedPart;
 
       const dim = (material: THREE.Material, kind?: DnaPartKind) => {
@@ -620,11 +625,15 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         material.opacity = muted ? 0.35 : 1;
         material.depthWrite = !muted;
       };
+      // Show individual oxygens only when studying their group.
+      sugarOxyInst.visible = sel?.kind === 'sugar';
+      phosOxyInst.visible = sel?.kind === 'phosphate';
+      const single = sel?.kind === 'nucleotide';
+      const mutedColor = '#c1c8db';
       dim(ribbonMatA);dim(ribbonMatB);
       dim(sugarMat,'sugar');dim(sugarOxyMat,'sugar');
       dim(phosCoreMat,'phosphate');dim(phosOxyMat,'phosphate');
       dim(purineMat,'base');dim(pyrimidineMat,'base');dim(hBondMat,'hbond');
-      for(const mesh of labelMeshes) dim(mesh.material as THREE.Material,'base');
       const ptsA: THREE.Vector3[] = [];
       const ptsB: THREE.Vector3[] = [];
       let purIdx = 0;
@@ -653,7 +662,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         _scale.setScalar(sScale1);
         _mat.compose(_pos, _quat, _scale);
         sugarInst.setMatrixAt(i * 2, _mat);
-        _col.set(sel?.kind === 'sugar' || isNucRung ? '#C4B5FD' : '#7C5CFF');
+        _col.set(single && !isNucRung ? mutedColor : '#7C5CFF');
         sugarInst.setColorAt(i * 2, _col);
 
         // Sugar Ring Oxygen Atom (top vertex of pentagon)
@@ -669,7 +678,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         _scale.setScalar(sScale2);
         _mat.compose(_pos, _quat, _scale);
         sugarInst.setMatrixAt(i * 2 + 1, _mat);
-        _col.set(sel?.kind === 'sugar' ? '#C4B5FD' : '#7C5CFF');
+        _col.set(single ? mutedColor : '#7C5CFF');
         sugarInst.setColorAt(i * 2 + 1, _col);
 
         _pos.set(sx2, y - 0.21 * sScale2, sz2);
@@ -705,7 +714,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         _scale.setScalar(pScale1);
         _mat.compose(_pos, _quat, _scale);
         phosCoreInst.setMatrixAt(i * 2, _mat);
-        _col.set(sel?.kind === 'phosphate' || isNucRung ? '#FDE68A' : '#FF8A2B');
+        _col.set(single && !isNucRung ? mutedColor : '#FF8A2B');
         phosCoreInst.setColorAt(i * 2, _col);
 
         for (let k = 0; k < 4; k++) {
@@ -724,7 +733,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         _scale.setScalar(pScale2);
         _mat.compose(_pos, _quat, _scale);
         phosCoreInst.setMatrixAt(i * 2 + 1, _mat);
-        _col.set(sel?.kind === 'phosphate' ? '#FDE68A' : '#FF8A2B');
+        _col.set(single ? mutedColor : '#FF8A2B');
         phosCoreInst.setColorAt(i * 2 + 1, _col);
 
         for (let k = 0; k < 4; k++) {
@@ -808,24 +817,15 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
           const label = labels[i * 2 + (strandSign === 1 ? 0 : 1)];
           label.anchor.copy(_pos);
           label.highlighted = highlight;
-          return { bx, bz };
         };
 
         const b1Highlight =
           (sel?.kind === 'base' && (!sel.base || sel.base === b1)) || isNucRung;
         const b2Highlight = sel?.kind === 'base' && (!sel.base || sel.base === b2);
 
-        const pos1 = placeBase(b1, 1, b1Highlight);
+        placeBase(b1, 1, b1Highlight);
         placeBase(b2, -1, b2Highlight);
 
-        // Nucleotide spotlight halo wraps Strand A rung #4 (Phosphate + Sugar + Base)
-        if (i === highlightNucIdx) {
-          nucHalo.visible = sel?.kind === 'nucleotide';
-          const hx = (sx1 + pos1.bx) * 0.54;
-          const hz = (sz1 + pos1.bz) * 0.54;
-          nucHalo.position.set(hx, y - stepY * 0.16, hz);
-          nucHalo.rotation.set(0, -angle + Math.PI * 0.12, 0);
-        }
       }
 
       // Rebuild curved backbone ribbons whenever untwist changes measurably
@@ -919,6 +919,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     }
 
     function needsContinuousFrame(): boolean {
+      if (document.hidden) return false;
       const { paused: isPaused, spinSpeed: spd, untwist: targetUntwist } = propsRef.current;
       const morphing = currentUntwist !== targetUntwist;
       const spinning = !isPaused && spd > 0.01;
@@ -935,7 +936,9 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       const { paused: isPaused, spinSpeed: spd, untwist: targetUntwist } = propsRef.current;
 
       if (currentUntwist !== targetUntwist || lastSelection !== propsRef.current.selectedPart) {
-        currentUntwist = THREE.MathUtils.damp(currentUntwist, targetUntwist, 8, dt);
+        currentUntwist = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? targetUntwist
+          : THREE.MathUtils.damp(currentUntwist, targetUntwist, 8, dt);
         if (Math.abs(currentUntwist - targetUntwist) < 0.002) currentUntwist = targetUntwist;
         lastSelection = propsRef.current.selectedPart;
         updateMoleculeTransforms(currentUntwist);
@@ -992,22 +995,22 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
     triggerRenderRef.current = requestRender;
     applyPresetRef.current = (preset: DnaViewPreset) => {
       if (preset === 'nucleotide') {
-        currentRotY = 0;
-        helixGroup.rotation.y = 0;
+        currentRotY = (highlightNucIdx - N / 2) * B_DNA_TWIST * (1 - propsRef.current.untwist);
+        helixGroup.rotation.y = currentRotY;
       }
       if (preset === 'helix') {
         // Face the tapped rung and keep it in frame as the camera moves in.
         const part=propsRef.current.selectedPart;
         const rung=part?.pairIndex ?? Math.floor(N/2);
         const targetY=part?.pairIndex != null ? (totalH/2-rung*stepY)*0.74 : 0;
-        currentRotY=(rung-N/2)*0.56*(1-propsRef.current.untwist);
+        currentRotY=(rung-N/2)*B_DNA_TWIST*(1-propsRef.current.untwist);
         helixGroup.rotation.y=currentRotY;
         _camGoalPos.set(0,targetY,part?.pairIndex != null ? 10.6 : 14.8);
         _camGoalTarget.set(0,targetY,0);
       } else if (preset === 'nucleotide') {
         const nucY = totalH / 2 - highlightNucIdx * stepY;
-        _camGoalPos.set(2.4, nucY + 1.15, 5.2);
-        _camGoalTarget.set(0.45, nucY - 0.1, 0);
+        _camGoalPos.set(0.56, nucY + 0.4, 7.6);
+        _camGoalTarget.set(0.56, nucY - 0.1, 0);
       } else if (preset === 'ladder') {
         _camGoalPos.set(0, 0, 14.1);
         _camGoalTarget.set(0, 0, 0);
@@ -1018,11 +1021,12 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         _camGoalPos.set(0.2, 8.6, 4.4);
         _camGoalTarget.set(0, 0.2, 0);
       }
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (isReduced) {
         camera.position.copy(_camGoalPos);
         controls.target.copy(_camGoalTarget);
       }
-      camTransitioning = true;
+      camTransitioning = !isReduced;
       requestRender();
     };
 
@@ -1030,6 +1034,14 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       camTransitioning = false;
     });
     controls.addEventListener('change', requestRender);
+
+    const onVisibility = () => {
+      if (!document.hidden && !disposed) {
+        lastTime = performance.now();
+        requestRender();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     // Tap-to-inspect raycasting (with drag threshold so orbiting never misfires)
     let downX = 0;
@@ -1048,7 +1060,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       _pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       _raycaster.setFromCamera(_pointer, camera);
-      const hits = _raycaster.intersectObjects(interactables, false);
+      const hits = _raycaster.intersectObjects(interactables.filter((object) => object.visible), false);
       if (hits.length > 0) {
         const hit = hits[0];
         const kind = hit.object.userData.partKind as DnaPartKind | undefined;
@@ -1101,6 +1113,7 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       resizeObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLostEvent);
@@ -1122,7 +1135,6 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         pyrimidineGeo,
         hBondCapsuleGeo,
         badgeGeo,
-        nucHaloGeo,
       ].forEach((g) => g.dispose());
 
       [
@@ -1140,7 +1152,6 @@ export const DnaHelix3D: React.FC<DnaHelix3DProps> = ({
         badgeMats.T,
         badgeMats.C,
         badgeMats.G,
-        nucHaloMat,
         sprite5A.material,
         sprite3A.material,
         sprite3B.material,

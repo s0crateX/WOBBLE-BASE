@@ -60,9 +60,10 @@
   padding: 5px;
 }
 .outcomes :is(.o-list, .o-row) button[aria-pressed='true'] {
-  background: #5536b6;
-  color: white;
-  border-color: #5536b6;
+  background: #ffd23f;
+  color: #241c47;
+  border-color: transparent;
+  box-shadow: none;
 }
 .outcomes .o-list button[data-result='yes'],
 .o-award {
@@ -101,7 +102,7 @@
   align-content: center;
   gap: 14px;
   padding: 23px 18px;
-  min-height: 132px;
+  min-height: 86px;
   background: radial-gradient(ellipse at 50% -40%, #514796, #152143 85%);
   font-weight: 650;
   line-height: 1.45;
@@ -194,8 +195,9 @@
   font-size: 15px;
 }
 .outcomes .o-target button[aria-pressed='true'] {
-  background: #fff;
-  box-shadow: 0 0 0 2px #64f6db;
+  background: #86f2d3;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .o-scene {
   display: block;
@@ -307,7 +309,7 @@
   }
 }
 @media (hover: hover) {
-  .outcomes :is(.o-row, .o-list) button:enabled:hover {
+  .outcomes :is(.o-row, .o-list) button:enabled:not([aria-pressed='true']):hover {
     border-color: #6942da;
   }
 }
@@ -372,10 +374,8 @@
   }
 }
 .o-protein {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+  text-align: center;
+  padding: 5px 8px;
   background: #20355a;
   margin-top: 5px;
   font-size: 12px;
@@ -388,14 +388,161 @@
   padding: 8px 10px;
   font-size: 13px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .o-protein path {
-    stroke-dasharray: 1;
-    animation: draw-protein 0.42s ease-out 0.17s both;
+
+.outcomes .org-progress button:is([aria-current], [data-done='true']),
+main .outcomes .lesson-choices.single button:is([data-result='correct'], [data-result='wrong']) {
+  border-color: transparent;
+  box-shadow: none;
+}
+.outcomes .o-row button[data-done='true']:not([aria-pressed='true']) {
+  background: #dcfaf1;
+  color: #075e4b;
+  border-color: transparent;
+}
+.outcomes .o-row.o-comparison button:not([aria-pressed='true']) {
+  background: #304062;
+  color: white;
+  border-color: transparent;
+}
+.outcomes .o-model .lab3 {
+  border-radius: 0;
+  box-shadow: none;
+  background: #142344;
+}
+.outcomes .lab3-head {
+  background: #edf0ff;
+  color: #332657;
+}
+.outcomes .lab3 > .o-comparison {
+  padding: 6px 8px 8px;
+}
+.outcomes .lab-pair figure {
+  border: 0;
+  background: transparent;
+}
+.outcomes .o-question {
+  font-size: 14px;
+  margin-top: 3px;
+}
+.outcomes .o-banner {
+  padding: 16px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.outcomes .o-target button:disabled {
+  background: #354767;
+  color: #e6efff;
+}
+.outcomes .o-target button:focus-visible {
+  outline-offset: -3px;
+}
+@media (width<40rem), (orientation: landscape) and (height<=540px) {
+  main .outcomes .lesson-panel {
+    padding: clamp(9px, 3vw, 12px);
+    gap: 8px;
   }
-  @keyframes draw-protein {
-    from {
-      stroke-dashoffset: 1;
-    }
+  main .outcomes .lesson-heading h2 {
+    font-size: 16px;
   }
+  main .outcomes .lesson-heading > span {
+    font-size: 12px;
+  }
+  main .outcomes .lesson-panel :is(.lesson-caption p, h3, label, summary, .discussion, .o-question),
+  .outcomes .o-compare div {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  main .outcomes .lesson-check progress + .lesson-caption p {
+    font-size: 14px;
+  }
+  main .outcomes .lesson-caption {
+    padding: 8px 9px;
+    gap: 5px;
+  }
+  main .outcomes .lesson-choices.single button {
+    min-height: 42px;
+    font-size: 13px;
+  }
+  main .outcomes .lesson-choices.single b {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+  main .outcomes .lesson-next {
+    min-height: 42px;
+    font-size: 14px;
+  }
+  main .outcomes .o-row button {
+    min-height: 38px;
+    font-size: 12px;
+  }
+  main .outcomes .o-list button {
+    min-height: 40px;
+    line-height: 1.35;
+  }
+  main .outcomes .o-model .o-line {
+    min-height: 26px;
+  }
+  main .outcomes .o-banner {
+    min-height: 80px;
+    font-size: 14px;
+    padding: 13px;
+  }
+  .outcomes .o-compare div {
+    padding: 10px;
+  }
+  .outcomes .o-target button {
+    font-size: 14px;
+    min-height: 38px;
+  }
+  .outcomes .o-model:not([data-checking='true']) {
+    padding-top: 6px;
+  }
+  .outcomes .o-model .lab3-head strong {
+    font-size: 12px;
+  }
+  .outcomes .o-row.tools button {
+    min-height: 34px;
+  }
+}
+@media (max-width: 639px) and (max-height: 690px) {
+  .anatomy.outcomes,
+  main .outcomes .lesson-panel {
+    gap: 6px;
+  }
+  .outcomes .org-progress button {
+    min-height: 34px;
+    padding-block: 3px;
+  }
+  .outcomes .org-progress button > :is(svg, b) {
+    display: none;
+  }
+}
+
+.outcomes .o-model[data-checking='true'] {
+  margin-inline: 0;
+  width: 100%;
+}
+
+.outcomes .o-layers {
+  padding: 6px 8px 0;
+}
+main .outcomes .o-layers button {
+  min-height: 36px;
+  background: #31436a;
+  color: white;
+  border: none;
+  font-size: 12px;
+  box-shadow: none;
+}
+main .outcomes .o-layers button[aria-pressed='true'] {
+  background: #77ebd7;
+  color: #102343;
+}
+main .outcomes .o-lab .o-mechanism {
+  margin: 0;
+  padding: 4px 6px;
+  color: #40365e;
+  line-height: 1.45;
+  font-size: 13px;
 }

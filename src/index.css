@@ -8,8 +8,8 @@
 }
 
 @theme {
-  --radius-control: 4px;
-  --radius-panel: 8px;
+  --radius-control: 14px;
+  --radius-panel: 22px;
   --radius-lg: var(--radius-control);
   --radius-xl: var(--radius-control);
   --radius-2xl: var(--radius-panel);
@@ -20,7 +20,7 @@
 
   --color-ink: #241c47;
   --color-ink-muted: #58507a;
-  --color-canvas: #faf9ff;
+  --color-canvas: #fdfbff;
   --color-stage: #eef6ff;
   --color-pink: #ff4fa3;
   --color-pink-dark: #d91c79;
@@ -40,6 +40,16 @@
     color: var(--color-ink);
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(circle at 12% 8%, #e6f6ff 0%, transparent 38%),
+      radial-gradient(circle at 90% 14%, #ffeaf5 0%, transparent 36%),
+      radial-gradient(circle at 84% 88%, #fff9df 0%, transparent 40%);
+    background-repeat: no-repeat;
+    min-height: 100dvh;
   }
 
   h1,
@@ -72,33 +82,98 @@
 .wb-card {
   border-radius: var(--radius-panel);
   background: #ffffff;
-  border: 1px solid #d6d2ea;
-  box-shadow: 0 1px 2px #241c4706;
+  border: 2px solid #2b2350;
+  box-shadow: 0 5px 0 #e4dcfb, 0 8px 18px #241c4710;
 }
 
 .wb-card-soft {
   border-radius: var(--radius-control);
   background: #ffffff;
-  border: 1px solid #d6d2ea;
+  border: 1.5px solid #d6d2ea;
 }
 
 .wb-btn {
   border-radius: var(--radius-control);
-  border: 1px solid #241c4726;
-  box-shadow: 0 1px 2px #241c470a;
-  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  border: 2px solid #241c47;
+  box-shadow: 0 4px 0 #241c47, 0 6px 12px #241c4714;
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .wb-btn:not(:disabled):active {
-  transform: translateY(1px);
-  box-shadow: none;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #241c47;
 }
 
 .wb-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* Pastel floating science bubbles backdrop */
+.wb-bubbles {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.wb-bubbles span {
+  position: absolute;
+  bottom: -90px;
+  border-radius: 999px;
+  opacity: 0.12;
+}
+@keyframes wb-rise {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(20px, -118vh, 0);
+  }
+}
+
+/* Playful Wobble Mascot animations */
+.wb-mascot {
+  display: inline-block;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wb-bubbles span {
+    animation: wb-rise linear infinite;
+  }
+  .wb-mascot-bob {
+    animation: wb-bob 3.4s ease-in-out infinite;
+  }
+  .wb-mascot-eye {
+    animation: wb-blink 5.4s infinite;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+  .wb-base-wobble {
+    animation: wb-chip-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+@media (hover: hover) {
+  .home-base-pills span {
+    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .home-base-pills span:hover {
+    transform: translateY(-3px) scale(1.06);
+  }
+}
+@keyframes wb-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes wb-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.12); }
+}
+@keyframes wb-chip-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes wb-pop {
@@ -156,7 +231,8 @@
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 5px #fff0a9, 0 4px 0 #eeb533;
+  border: 2px solid #241c47;
+  box-shadow: inset 0 0 0 5px #fff0a9, 0 5px 0 #eeb533;
   animation: wb-result 360ms 100ms cubic-bezier(.2,0,0,1) both;
 }
 @keyframes wb-result {
@@ -164,7 +240,7 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wb-burst { display: none; }
+  .wb-burst, .wb-bubbles { display: none; }
   .lesson-complete, .lesson-medal { animation: none; }
 }
 
@@ -175,8 +251,6 @@
 .animate-wb-shake {
   animation: wb-shake 280ms ease-in-out;
 }
-
-
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -190,7 +264,8 @@
 }
 
 @media print {
-  .no-print {
+  .no-print,
+  .wb-bubbles {
     display: none !important;
   }
   body {
@@ -255,7 +330,7 @@ button, input, select, textarea, dialog {
     border-radius: var(--radius-control);
   }
   .anatomy .voice-switch { flex-shrink: 0; }
-  .anatomy .lesson-back + h1 { font-size: clamp(16px, 4.5vw, 21px); line-height: 1.14; }
+  .anatomy .lesson-back + h1 { font-size: clamp(15px, 4vw, 18px); line-height: 1.14; }
   .anatomy :is(.round, .s6-compact, .rep-lab, .explorer) {
     scroll-margin-top: calc(6px + env(safe-area-inset-top));
   }
@@ -270,10 +345,10 @@ button, input, select, textarea, dialog {
   [data-in-session="false"] main { padding-top: 10px; }
 
   .anatomy p:not(.s6-score, .turn, button *, .text-center) {
-    text-align: justify;
+    text-align: start;
     text-align-last: start;
     text-wrap: wrap;
-    hyphens: auto;
+    hyphens: manual;
   }
 }
 
@@ -282,14 +357,84 @@ button, input, select, textarea, dialog {
   #root {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
-  #root .helix-stage { height: max(240px, calc(100svh - 86px - env(safe-area-inset-bottom))); }
+  #root .helix-stage,
+  #root .cell-zoom-stage {
+    height: max(240px, calc(100svh - 86px - env(safe-area-inset-bottom)));
+  }
 }
 
 .helix-stage {
   height: clamp(320px, min(48svh, 112vw), 520px);
-  background: radial-gradient(ellipse at center, #fff, #edf3ff 82%);
+  background: linear-gradient(180deg, #e8f6ff 0%, #f5f2ff 58%, #fff0f8 100%);
+}
+
+.cell-zoom-stage {
+  position: relative;
+  height: clamp(300px, min(46svh, 108vw), 480px);
+  background: radial-gradient(circle at 50% 42%, #1e3163 0%, #111a3a 75%, #0c1228 100%);
 }
 
 @media (min-width: 1024px) {
   .helix-stage { height: clamp(440px, 54vh, 600px); }
+  .cell-zoom-stage { height: clamp(410px, 50vh, 540px); }
 }
+
+/* Shared lesson guidance and comparisons */
+.lab-how {font-size:14px;line-height:1.55;color:#433969}
+.lab-how summary {cursor:pointer;font-weight:800;color:#5233a9;padding:10px 0}
+.lab-how ol {padding:0 0 6px 20px;list-style:decimal}
+.lab-how li+li {margin-top:6px}
+.wb-coach {display:flex;gap:9px;align-items:flex-start}
+.wb-coach .wb-mascot {flex:none;width:36px;height:36px}
+main .anatomy .wb-coach p {hyphens:none;text-wrap:pretty;margin:auto 0}
+main .anatomy .lesson-choices .lab-tour { border-color: #573bb6; background: #efeaff; }
+.organization details > summary { display: flex; align-items: center; list-style: none; }
+.organization details > summary::-webkit-details-marker { display: none; }
+main .anatomy .lab-delta {background:#e2fbf0;border-radius:14px;padding:10px;color:#105745;text-align:center;font-weight:750}
+.lab-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:6px}
+.lab-pair figure {background:#192848;color:white;border:2px solid #53689a;border-radius:14px;overflow:hidden;margin:0;padding:4px}
+.lab-pair figure[data-selected=true] {border-color:#ffda63;background:#263b61}
+main .anatomy .lab-pair figure svg {display:block;width:100%;height:auto;max-height:none}
+.lab-pair figcaption {font-size:12px;text-align:center;font-weight:750;padding:3px}
+@media (prefers-reduced-motion:no-preference){
+  .lab-pair,.chromosome-view,.lab-delta,.protein-results td:last-child svg {animation:lab-reveal .32s ease-out}
+  .protein-board b[data-filled=true],.mut-sequence b[data-active=true]{animation:lab-link .38s cubic-bezier(.2,.8,.2,1)}
+  @keyframes lab-reveal {from {opacity:0;transform:translateY(5px)}}
+  @keyframes lab-link {from {opacity:.3;transform:translateY(-14px) scale(.88)} 70%{transform:scale(1.08)} to {opacity:1;transform:none}}
+}
+
+@media (width < 40rem), (orientation: landscape) and (height <= 540px) {
+  .lab-how { font-size: 13px; }
+  .lab-how summary { padding-block: 8px; }
+  main .wb-coach { gap: 6px; }
+  main .wb-coach .wb-mascot { width: 29px; height: 29px; }
+  main .anatomy .lesson-title h1 { font-size: clamp(15px, 4vw, 17px); }
+  main .anatomy :is(.b7-dna, .o-target) button { font-size: 14px; }
+  main .anatomy .lesson-heading h2 { text-wrap: balance; }
+  main .anatomy :is(input:not([type="range"]), textarea) { font-size: 16px; }
+}
+
+.anatomy .model-goal {
+  margin: 0 0 6px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #493676;
+}
+@media (width < 64rem) {
+  main .anatomy .lesson-log { background: #ede8ff; color: #5031a5; }
+  main .anatomy .lesson-title h1 { overflow-wrap: anywhere; }
+  main .anatomy .lesson-title { gap: 4px; }
+}
+
+/* The inline chart action opens the relevant codon for the current task. */
+[data-in-session="true"]:has([data-codon-trigger]) [data-global-codon] { display: none; }
+
+main .anatomy .cell-zoom-stage > svg.zoom-art {
+  background: transparent;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+}
+main .anatomy .codon-options button { justify-content: flex-start; }

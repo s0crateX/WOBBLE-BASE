@@ -17,7 +17,9 @@ export interface SessionComponentProps {
   onOpenCodonChart: (initialCodon?: string) => void;
   onAddLabEntry: (entry: Omit<LabNotebookEntry, 'id' | 'timestamp'>) => void;
   onUnlockGeneBadge: (gene: GeneCaseId) => void;
+  cheerMessage: string | null;
   onCheer: (msg: string) => void;
   onSessionComplete: (sessionId: number) => void;
+  onOpenLabLog: () => void;
   onBackToHub: () => void;
 }

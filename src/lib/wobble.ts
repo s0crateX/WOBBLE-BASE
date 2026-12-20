@@ -37,3 +37,31 @@ export function describeEdit(dna: string) {
             : 'The codon now specifies a different amino acid. This may affect how a protein works.';
   return { trace, index, group, same, message };
 }
+
+// A stated thought experiment, not a prediction of folding from three codons.
+export function enzymeScenario(dna: string) {
+  const { same, trace } = describeEdit(dna);
+  if (same)
+    return {
+      trait: 'Uses sugar A',
+      a: 'Can grow',
+      b: 'Cannot grow',
+      sentence:
+        'With an unchanged enzyme, the cell still uses sugar A. It gains no new food source.',
+    };
+  if (trace.lostStart || trace.chain.includes('STOP'))
+    return {
+      trait: 'No working enzyme',
+      a: 'Cannot grow',
+      b: 'Cannot grow',
+      sentence:
+        'Assume the incomplete enzyme cannot work. The cell loses its ability to use sugar A.',
+    };
+  return {
+    trait: 'Uses sugar B',
+    a: 'Cannot grow',
+    b: 'Can grow',
+    sentence:
+      'Suppose the altered enzyme switches from sugar A to B. This helps where only B is available and hurts where only A is available.',
+  };
+}

@@ -15,7 +15,12 @@ export function OutcomeScene({
   const key = useId().replace(/:/g, '');
   const fill = (name: string) => 'url(#' + key + name + ')';
   return (
-    <svg className="o-scene" viewBox="0 0 330 116" role="img" aria-label={label}>
+    <svg
+      className="o-scene"
+      viewBox="0 0 330 116"
+      role="img"
+      aria-label={id === 'MC1R' ? (changed ? 'Sandy' : 'Brown') + ' rat. ' + label : label}
+    >
       <defs>
         <radialGradient id={key + 'r'}>
           <stop stopColor="#a82852" />
@@ -199,29 +204,42 @@ export function OutcomeScene({
           <circle cx="266" cy="27" r="17" fill="#fff3b6" />
           <path fill="#a6b871" d="M0 46Q80 28 190 60T330 37V116H0Z" />
           <path fill="#e8bb68" d="M0 73Q120 89 208 61T330 61V116H0Z" />
-          <ellipse cx="166" cy="99" rx="75" ry="7" fill="#643925" opacity=".19" />
-          <path
-            d="M130 84Q47 120 59 62"
-            fill="none"
-            stroke="#924b35"
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-          <g
-            className="o-grow"
-            fill={changed ? '#ffd98b' : '#ae603b'}
-            stroke="#713b2a"
-            strokeWidth="2"
-          >
-            <ellipse cx="161" cy="71" rx="50" ry="27" />
-            <path d="M180 72Q164 28 204 41L238 71Q212 93 180 72Z" />
-            <circle cx="185" cy="39" r="16" />
-            <circle cx="185" cy="39" r="9" fill="#ee9474" stroke="none" />
-            <circle cx="209" cy="58" r="4" fill="#231734" />
-            <circle cx="237" cy="71" r="3" fill="#231734" />
-            <path d="M134 98h17m31-2h15" strokeWidth="6" strokeLinecap="round" />
+          <linearGradient id={key + 'coat'} x2="0" y2="1">
+            <stop stopColor={changed ? '#ce9045' : '#613d29'} />
+            <stop offset=".66" stopColor={changed ? '#f2bf73' : '#9a603b'} />
+            <stop offset=".91" stopColor={changed ? '#fff2c9' : '#dbc1a5'} />
+          </linearGradient>
+          <ellipse cx="161" cy="100" rx="95" ry="6" fill="#643925" opacity=".19" />
+          <g className="o-grow" strokeLinecap="round" strokeLinejoin="round">
+            <path
+              d="M118 76C93 108 29 96 47 77C54 68 79 82 88 69C82 85 56 73 50 80C39 95 95 101 112 71Z"
+              fill="#ed9e89"
+              stroke="#885248"
+            />
+            <path d="M120 97h18m43 0h14m-59 3h16m45 0h12" stroke="#bd6d58" strokeWidth="5" />
+            <path
+              d="M110 83C92 59 107 24 147 26C171 26 190 42 203 41Q225 39 245 70Q241 79 220 78L202 82L201 98H193L186 86Q168 93 146 89L142 98H132L125 86Z"
+              fill={fill('coat')}
+              stroke="#613c2b"
+              strokeWidth="2"
+            />
+            <path
+              d="M199 53C186 48 190 31 201 34Q211 37 205 50"
+              fill="#e59181"
+              stroke="#764936"
+              strokeWidth="3"
+            />
+            <path d="M197 41Q202 39 202 46" stroke="#ffc1ad" fill="none" strokeWidth="2" />
+            <circle cx="219" cy="56" r="4.4" fill="#231734" />
+            <circle cx="220" cy="54.5" r="1.3" fill="white" />
+            <ellipse cx="244" cy="70" rx="3.4" ry="2.7" fill="#d3736c" />
+            <path
+              d="M231 69Q248 63 259 66M232 71L261 74M231 73L254 82M228 74L244 86"
+              fill="none"
+              stroke="#63392d"
+            />
           </g>
-          {[15, 40, 268, 299, 320].map((x) => (
+          {[15, 30, 277, 304, 320].map((x) => (
             <path
               key={x}
               d="M0 0l-9-28L1-9l7-38 1 37 12-21L10 0Z"

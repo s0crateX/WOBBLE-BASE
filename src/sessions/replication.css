@@ -70,10 +70,10 @@
 }
 .rep-votes button[aria-pressed='true'],
 .rep-dock button[data-active='true'] {
-  color: white;
-  background: #5639b2;
-  border-color: #5437ae;
-  box-shadow: 0 0 0 3px #ddd3ff;
+  color: #241c47;
+  background: #ffdb64;
+  border-color: transparent;
+  box-shadow: none;
 }
 .rep-dock {
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -82,8 +82,7 @@
 .rep-dock button {
   grid-column: span 2;
   padding: 3px;
-  font-size: clamp(11px, 3.1vw, 14px);
-  hyphens: auto;
+  font-size: 13px;
 }
 .rep-dock button:nth-child(n + 4) {
   grid-column: span 3;
@@ -106,7 +105,7 @@
   grid-template-columns: repeat(4, 1fr);
 }
 .rep-pairs button {
-  font-size: 18px;
+  font-size: 16px;
 }
 .rep-picture,
 .rep-diagram {
@@ -119,7 +118,6 @@
   max-height: 200px;
 }
 .rep-diagram {
-  position: relative;
   aspect-ratio: 342/196;
   max-width: 500px;
   margin: auto;
@@ -145,24 +143,12 @@
   background: #d6f7eb;
   color: #17634d;
 }
-.replication .rep-target {
-  position: absolute;
-  translate: -50% -50%;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
-  background: #ffdb66;
-  color: #281d3e;
-  border: 2px solid white;
-  border-radius: 50%;
-  font-size: 17px;
-  font-weight: 850;
-  box-shadow: 0 0 0 5px #ffdb6638;
-}
+
 .rep-key {
   font-size: 12px;
   font-weight: 650;
-  gap: 16px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .rep-key span::before {
   content: '';
@@ -174,29 +160,6 @@
 .rep-key span + span::before {
   background: #39b888;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .rep-target {
-    animation: rep-ring 1.6s ease-out infinite;
-  }
-  .rep-dock button[data-active='true'] {
-    animation: rep-glow 1.6s ease-in-out infinite alternate;
-  }
-}
-@keyframes rep-ring {
-  from {
-    box-shadow: 0 0 0 3px #ffdb6688;
-  }
-  to {
-    box-shadow: 0 0 0 14px #ffdb6600;
-  }
-}
-@keyframes rep-glow {
-  to {
-    box-shadow:
-      0 0 0 2px #c5b4ff,
-      0 2px 12px #7145f064;
-  }
-}
 @media (max-width: 639px) {
   .replication .org-sheet {
     gap: 10px;
@@ -207,19 +170,8 @@
   .rep-votes:not(.rep-pairs) button {
     font-size: 13px;
   }
-  .replication .rep-dock button {
-    min-height: 40px;
-  }
-  .replication .rep-target {
-    width: 34px;
-    height: 34px;
-    min-height: 34px;
-  }
 }
 @media (max-width: 639px) and (max-height: 720px) {
-  .rep-lab {
-    scroll-margin-top: calc(62px + env(safe-area-inset-top));
-  }
   .anatomy.replication,
   .replication .org-sheet {
     gap: 6px;
@@ -242,17 +194,174 @@
     font-size: 13px;
     line-height: 1.35;
   }
-  .replication .rep-dock button {
-    min-height: 36px;
-  }
-  .replication .rep-lab .lesson-heading h2 {
-    font-size: 17px;
-  }
+
   .rep-stages li {
     font-size: 12px;
     padding: 2px 0;
   }
-  .rep-diagram {
-    max-width: clamp(230px, calc(100svh - 330px), 350px);
+}
+
+.rep-finish {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 8px;
+}
+.replication .rep-response {
+  padding: 10px 12px;
+  background: #f5f6fc;
+  border-radius: var(--radius-control);
+  white-space: pre-wrap;
+}
+.rep-response b {
+  display: block;
+  margin-bottom: 3px;
+  color: #312560;
+}
+.rep-discuss progress {
+  accent-color: #7651db;
+}
+.replication .lesson-check h3,
+.rep-discuss > h3 {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.replication .lesson-complete > p.font-bold {
+  text-align: center;
+}
+.replication .lesson-complete .discussion {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.replication .discussion details {
+  margin-top: 8px;
+}
+main .replication .lesson-check .single button:disabled:not([data-result]) {
+  color: #665e7c;
+  opacity: 1;
+  box-shadow: none;
+}
+.rep-key small {
+  font-size: inherit;
+  color: #584593;
+}
+@media (width < 760px) {
+  main .replication .lesson-heading h2 {
+    font-size: 16px;
+  }
+  main .replication .lesson-heading > span {
+    font-size: 12px;
+  }
+  main .replication .lesson-panel {
+    padding: 12px;
+    gap: 10px;
+  }
+  main .replication .rep-lab {
+    gap: 8px;
+  }
+  main .replication .lesson-caption p {
+    font-size: 13px;
+    line-height: 1.42;
+  }
+  main .replication .lesson-check progress + .lesson-caption p {
+    font-size: 14px;
+  }
+  main .replication .lesson-check .lesson-choices button {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  main .replication .lesson-next {
+    font-size: 14px;
+    min-height: 42px;
+  }
+  main .replication .rep-secondary {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .replication .rep-dock {
+    gap: 6px;
+  }
+  .replication .rep-dock button {
+    font-size: 12px;
+    min-height: 40px;
+  }
+  .replication .rep-pairs button {
+    min-height: 42px;
+  }
+  .replication .rep-stages li {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .replication .rep-key {
+    font-size: 11.5px;
+    gap: 5px 10px;
+  }
+  .replication .rep-key span {
+    gap: 4px;
+  }
+  .replication .rep-key span::before {
+    width: 10px;
+  }
+  .rep-discuss .lesson-caption h3 {
+    font-size: 13px;
+  }
+  .replication .rep-discuss label {
+    font-size: 13px;
+  }
+}
+@media (width < 400px) {
+  .replication .rep-dock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .replication .rep-dock button {
+    grid-column: auto;
+  }
+  .replication .rep-dock button:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (width >= 760px) {
+  main .replication .lab3:not([data-large='true']) canvas {
+    max-height: 32svh;
+  }
+}
+
+.rep-diagram {
+  position: relative;
+}
+.rep-anchor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+main .anatomy .lab3 button.rep-target {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+.rep-target::before,
+.rep-target::after {
+  content: '';
+  grid-area: 1/1;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #ffdb51;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #342759;
+  background: #ffdb5133;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rep-target::after {
+    animation: rep-pulse 1.5s ease-out infinite;
+  }
+}
+@keyframes rep-pulse {
+  to {
+    transform: scale(1.4);
+    opacity: 0;
   }
 }

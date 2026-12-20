@@ -30,100 +30,58 @@
 
 ---
 
-## Overview
+## Classroom use
 
-**WOBBLE BASE** is an eight-session, touch-first molecular genetics laboratory engineered for low-spec mobile devices and zero-connectivity classrooms. Learners build a double helix, model genetic hierarchy, transcribe and translate codons, simulate DNA replication, test point and chromosomal mutations, and evaluate real-world gene outcomes.
+WOBBLE BASE is a Grade 9 science lab for individual learners or pairs sharing a device. Open the [student app](https://wobble-base.pages.dev/), enter a nickname or use **Suggest name**, then choose **Open sessions**. The hub shows progress and offers **How to play**.
 
-### Key Capabilities
+- [Student guide · 16 pages](output/pdf/Wobble-Base-Student-Guide.pdf) covers setup, all eight labs, the mRNA chart, notes and troubleshooting. Share this edition with learners.
+- [Complete guide · 18 pages](output/pdf/Wobble-Base-Complete-Guide.pdf) adds a demonstration QR code and a classroom plan.
+- [Teacher demo](https://wobble-base.pages.dev/teacher) opens all eight sessions with separate local progress. This is a public demonstration route. It does not manage student accounts or collect grades.
 
-| Pillar | Implementation |
-| :--- | :--- |
-| **Adaptive 3D / 2D Rendering** | Interactive WebGL double helix (`Three.js`) with automatic detection of low-spec devices and manual switching between `Auto`, `3D`, and lightweight `2D` SVG rendering. |
-| **Offline-First PWA** | Full Workbox precaching (`vite-plugin-pwa`), build-time `offline-files.json` cache manifest verification, local Geist font bundling, and persistent `localStorage` learner profiles. |
-| **Deterministic Genetics Engine** | Pure TypeScript biological models covering base pairing, hydrogen bonds, `DNA -> mRNA -> amino acid` translation, wobble degeneracy, frameshift detection, and chromosomal rearrangements. |
-| **Classroom & Teacher Mode** | Isolated `/teacher` demo sandbox that preserves student progress, unlocks all 8 sessions for live demonstration, and includes a floating Codon Chart, Lab Log, SFX, and voice narration. |
+### The lesson sequence
 
----
+Every session follows **Explore → Activity → Check**. Work through the model, apply the idea, then answer the A–D questions. A missed answer gives a hint and another try. Completing the Check unlocks the next lesson in student mode.
 
-## Mobile & Classroom Guides
+| Session | Explore | Activity |
+| --- | --- | --- |
+| 1 · Anatomy of DNA | Inspect five features of the double helix. | Label the DNA ladder. |
+| 2 · Genetic organization | Visit cell, nucleus, chromosome, DNA and gene in order. | Arrange and label all five levels. |
+| 3 · DNA to protein | Transcribe, translate, edit one base and save both runs. | Trace the pathway from a gene to a trait. |
+| 4 · Replication | Tap an enzyme or its gold target. Pair the bases and seal the strands. | Explain why the copies match and what each inherits. |
+| 5 · Point mutations | Build ATCGGA and compare substitution, insertion and deletion. | Identify the edit in each sequence pair. |
+| 6 · Chromosomal mutations | Sort chromosome pairs or use four picture clues. | Identify the cause shown in each scene. |
+| 7 · Beneficial effects | Compare codons and growth under two food conditions. Explore four real cases. | Use the comparison chart to defend a claim with a partner. |
+| 8 · Harmful and neutral effects | Test HBB, CFTR, TP53 and MC1R. In 3D, switch between the protein and its effect. | Compare the examples and classify five cases with evidence. |
 
-Ready-to-distribute PDF guides generated from live mobile captures, including Android/iOS installation, offline readiness checks, session walkthroughs, and QR quick-launch codes:
+The short sequences teach translation. Session 7’s sugar example uses hypothetical enzyme behavior. Session 8’s protein models illustrate functions and possible effects. These examples cannot predict folding or health outcomes for a real variant.
 
-| Edition | Pages | Audience | Contents |
-| :--- | :---: | :--- | :--- |
-| [**Complete Guide**](output/pdf/Wobble-Base-Complete-Guide.pdf) | 18 | Teachers & Facilitators | Mobile installation (Android & iOS), offline verification, 8-day lesson plan, Lab Log & Codon Chart workflows, and **Teacher Mode** (`/teacher`). |
-| [**Student Guide**](output/pdf/Wobble-Base-Student-Guide.pdf) | 16 | Learners | Classroom-safe edition covering installation, offline setup, controls, and all 8 sessions with the teacher link excluded. |
+### Device setup and data
 
----
+- Stay online until **Ready offline · All 8 sessions** appears. Test a lesson offline before class. Adding a Home Screen icon alone does not confirm a complete download. External references still require internet access.
+- In **Settings**, choose Auto, 3D or 2D. WebGL availability affects 3D support. Narration depends on the voices available on the device.
+- Progress, badges and Lab Log entries stay in this browser on this device. Use **Switch learner** for a shared device and a distinct nickname for each group. Download a report or use **Print / PDF** before clearing site data. Reports are for reading and cannot restore progress.
 
-## Curriculum Architecture
+## Development
 
-Each session follows a four-stage progression combining recall, interactive manipulation, lab modeling, and structured reflection:
+Use Node.js 22.12+ or 24. The repository includes a Bun lockfile. With Bun installed, use `bun install --frozen-lockfile`. For an npm setup, run `npm install --no-package-lock`.
 
-| # | Session | Focus | 4-Step Flow |
-| :-: | :--- | :--- | :--- |
-| **1** | **Anatomy of DNA** | Double Helix Model | `Recall` &rarr; `Puzzle` &rarr; `Lab` &rarr; `Sketch` |
-| **2** | **Levels of Genetic Organization** | Cell &rarr; Gene | `Review` &rarr; `Cards` &rarr; `Ladder` &rarr; `Reflect` |
-| **3** | **From DNA to Protein** | Transcription & Codons | `Review` &rarr; `Predict` &rarr; `Lab` &rarr; `Model` |
-| **4** | **DNA Replication Lab** | Unzip &middot; Build &middot; Seal | `Poll` &rarr; `Predict` &rarr; `Lab` &rarr; `Apply` |
-| **5** | **Types of Point Mutations** | Point Mutations | `Review` &rarr; `Words` &rarr; `Lab` &rarr; `Apply` |
-| **6** | **Chromosomal Mutations & Causes** | Card Sort & Mutagens | `Recall` &rarr; `Memory` &rarr; `Sort` &rarr; `Causes` |
-| **7** | **Beneficial Effects of Mutations** | Adaptation & Wobble | `Recall` &rarr; `Claim` &rarr; `Lab` &rarr; `Cases` |
-| **8** | **Harmful & Neutral Effects** | DNA &rarr; Organism Lab (`HBB`, `CFTR`, `TP53`, `MC1R`) | `Recall` &rarr; `Mystery` &rarr; `Lab` &rarr; `Classify` |
-
----
-
-## Project Structure
-
-```text
-WOBBLE-BASE/
-├── output/pdf/                 # Printable mobile & teacher PDF guides
-├── public/                     # PWA icons, OG share card, self-hosted Geist font
-├── src/
-│   ├── App.tsx                 # Route shell (/ & /teacher), lazy session loader, global sheets
-│   ├── components/             # 3D/2D helix views, Codon Chart, Lab Log, GuidedCheck, UI primitives
-│   ├── hooks/                  # PWA install/offline readiness, device profiling, voice & quiz hooks
-│   ├── lib/                    # Curriculum data, genetics engine, wobble/outcomes logic, storage, tests
-│   └── sessions/               # Lazy-loaded interactive Modules 1–8 + shared GeneLab
-├── index.html                  # Mobile viewport, PWA meta tags, Open Graph metadata
-├── package.json                # Scripts & dependencies
-└── vite.config.ts              # Vite + Tailwind CSS v4 + Workbox PWA manifest configuration
-```
-
----
-
-## Local Development
-
-### Prerequisites
-
-- **Node.js** 20+ (or **Bun**)
-
-### Setup & Scripts
-
-```bash
-# Install dependencies
-npm install
-
-# Start development server (port 3000)
+```sh
 npm run dev
-
-# Type-check with TypeScript
 npm run lint
-
-# Run the unit test suite (30 tests across genetics, curriculum, storage, and voice)
 npx tsx --test src/**/*.test.ts
-
-# Build production bundle & generate service worker / offline manifest
 npm run build
-
-# Preview production build locally
 npm run preview
 ```
 
----
+Development defaults to port 3000. Use the preview URL printed by Vite to test the production service worker on localhost. The root route opens the learner app. The /teacher route opens demo mode.
 
-## Routes & Classroom Controls
+- **src/sessions** contains the eight lessons and Gene Lab.
+- **src/components** contains 3D and 2D models, shared controls, the codon chart, Lab Log and Guided Check.
+- **src/lib** contains curriculum content, genetics calculations, learner storage and tests.
+- **src/hooks** manages lesson state, audio, device capabilities and offline readiness.
 
-- **Student App:** `/` — Persists learner profile, session checkpoints, badges, and Lab Log notes locally per device. Append `?autostart=1` to bypass onboarding with a default `Explorer` profile.
-- **Teacher Mode:** `/teacher` — Launches an isolated demo state with separate storage and a toggle in **Device Settings** to unlock all 8 sessions for projector or screen-share walkthroughs.
-- **Offline Verification:** Built bundles emit `dist/offline-files.json` from Workbox's precache entries so devices can confirm every lesson chunk, stylesheet, icon, and font is cached before disconnecting.
+## Production
+
+Cloudflare Pages project **wobble-base** uses Direct Upload with **main** as its production branch. A GitHub push alone does not update the site.
+
+Build from the release commit. Verify the student and teacher routes, offline reload and both graphics modes. Publish the contents of **dist** at the site root, excluding legacy reference material under **assets/aistudio**. Keep the generated service worker, web manifest, offline-files.json and all versioned lesson assets together. After deployment, verify both routes against the new asset filenames in a clean browser.

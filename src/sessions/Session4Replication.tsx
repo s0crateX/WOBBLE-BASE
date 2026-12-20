@@ -1,8 +1,10 @@
+import { useActivity, integer, stringValue, flag, list } from '../hooks/useActivity';
+import { LabModel } from '../components/LabModel';
 import { GrowingTextarea } from '../components/GrowingTextarea';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ArrowRight, CheckCircle2, LockKeyhole, RotateCcw } from 'lucide-react';
 import { LessonVoice, LessonTitle, VoiceSwitch } from '../components/LessonVoice';
-import { GrowthPicture, ReplicationDiagram, sites } from '../components/ReplicationDiagram';
+import { ReplicationDiagram, sites } from '../components/ReplicationDiagram';
 import { useGuidedCheck } from '../components/GuidedCheck';
 import { useLessonVoice } from '../hooks/useLessonVoice';
 import { playErrorSfx, playSuccessSfx } from '../lib/audio';
@@ -12,11 +14,6 @@ import './anatomy.css';
 import './organization.css';
 import './replication.css';
 
-const claim = 'Every change in DNA changes an organism’s trait.';
-const growth =
-  'A body is growing and making new cells. How can the new cells keep the same genetic instructions that help determine traits?';
-const predictionAnswer =
-  'DNA is copied before the cell divides. Each new cell receives a copy of the genetic instructions.';
 const result =
   'Two identical DNA molecules. Each keeps one original strand and one new strand. This is called semi-conservative replication.';
 const importance =
@@ -105,33 +102,21 @@ function Assignment() {
 function labInstruction(placed: number, built: number) {
   if (placed === 5) return result;
   if (placed === 4 && built < 12) {
-    const strand =
-      built < 6
-        ? 'Leading strand'
-        : built < 9
-          ? 'Lagging strand, first fragment'
-          : 'Lagging strand, second fragment';
     const info =
       built === 0
         ? 'Build continuously toward the fork. '
         : built === 6
           ? 'The templates run in opposite directions. Build short Okazaki fragments away from the fork. '
           : '';
-    return strand + '. ' + info + 'Which base pairs with ' + sites[built].template + '?';
+    return info + 'Which base pairs with ' + sites[built].template + '?';
   }
-  return enzymes[placed][1] + ' Tap the highlighted card or target ' + (placed + 1) + '.';
+  return enzymes[placed][1] + ' Tap the gold circle or the matching enzyme.';
 }
 
 export function Session4Replication(props: SessionComponentProps) {
-  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked } = props;
+  const { session, narrationOn, onToggleNarration, onAddLabEntry, teacherUnlocked, onCheer } =
+    props;
   const [step, setStep] = useState(0);
-  const lab = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (step === 2 && window.matchMedia('(max-width: 639px) and (max-height: 720px)').matches) {
-      lab.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
-  }, [step]);
-  const [votes] = useState(() => shuffled(['Agree', 'Disagree', 'Unsure']));
   const [cards] = useState(() => shuffled(enzymes.map((_, i) => i)));
   const [bases] = useState(() => {
     let previous = -1;
@@ -142,127 +127,40 @@ export function Session4Replication(props: SessionComponentProps) {
       return choices;
     });
   });
-  const [vote, setVote] = useState('');
-  const [reason, setReason] = useState('');
-  const [finalVote, setFinalVote] = useState('');
-  const [prediction, setPrediction] = useState('');
-  const [revealed, setRevealed] = useState(false);
-  const [placed, setPlaced] = useState(0);
-  const [built, setBuilt] = useState(0);
-  const [question, setQuestion] = useState(0);
-  const [show, setShow] = useState(false);
-  const [responses, setResponses] = useState(prompts.map(() => ''));
-  const [logged, setLogged] = useState('');
-  const voice = useLessonVoice(
-    narrationOn,
-    claim + ' Do you agree, disagree or feel unsure? Give one reason.',
+
+  const [placed, setPlaced] = useActivity('placed', 0, integer(5));
+  const [built, setBuilt] = useActivity('built', 0, integer(12));
+  const [question, setQuestion] = useActivity('question', 0, integer(prompts.length - 1));
+  const [show, setShow] = useActivity('show', false, flag);
+  const [responses, setResponses] = useActivity(
+    'responses',
+    prompts.map(() => ''),
+    list(stringValue, prompts.length),
   );
-  // The opening claim is already printed above the controls. Keep it in the audio.
-  const guide = (
-    <LessonVoice
-      voice={step === 0 ? { ...voice, caption: voice.caption.replace(claim, '').trim() } : voice}
-      on={narrationOn}
-    />
-  );
+  const [logged, setLogged] = useActivity('logged', '', stringValue);
+  const voice = useLessonVoice(narrationOn, labInstruction(placed, built));
+  const guide = <LessonVoice voice={voice} on={narrationOn} />;
+
   const complete = placed === 5;
   const building = placed === 4 && built < 12;
-  const stage = placed < 3 ? 0 : placed === 3 || building ? 1 : 2;
+  const stage = placed < 2 ? 0 : placed < 4 || building ? 1 : 2;
   const current = prompts[question];
   const last = question === prompts.length - 1;
-  const pollReady = !!vote && !!reason.trim();
-  const max = Math.max(props.checkpoint?.unlocked ?? 0, teacherUnlocked
-    ? 4
-    : !pollReady
-      ? 0
-      : !revealed
-        ? 1
-        : !complete
-          ? 2
-          : !(last && show)
-            ? 3
-            : 4);
+  const activityDone = last && show;
 
-  function poll(revisit = false) {
-    return (
-      <div className="rep-votes" role="group" aria-label={revisit ? 'Final vote' : 'First vote'}>
-        {votes.map((v) => (
-          <button
-            key={v}
-            aria-pressed={(revisit ? finalVote : vote) === v}
-            onClick={() => {
-              if (revisit) {
-                setFinalVote(v);
-                voice.read(importance);
-              } else {
-                setVote(v);
-                voice.read(
-                  'You chose ' +
-                    v +
-                    '. Write one reason. You can revisit your vote after the lesson.',
-                );
-              }
-            }}
-          >
-            {v}
-          </button>
-        ))}
-      </div>
-    );
-  }
-  const record = [
-    'First vote: ' + (vote || 'Skipped') + '. ' + reason.trim(),
-    'Final vote: ' + finalVote,
-    prediction.trim() && 'Prediction: ' + prediction.trim(),
-    ...responses.map((r, i) => r.trim() && prompts[i][0] + ' ' + r.trim()),
-  ]
-    .filter(Boolean)
-    .join('\n');
-  const revisit = (
-    <div className="rep-revisit">
-      <h3>Revisit your vote</h3>
-      <p>“{claim}”</p>
-      {vote && (
-        <p>
-          <b>Before · {vote}</b>　{reason}
-        </p>
-      )}
-      {poll(true)}
-      {finalVote && (
-        <>
-          <p>
-            Some DNA changes leave the amino acid sequence unchanged. A trait can stay the same.
-          </p>
-          <button
-            className="rep-secondary"
-            disabled={logged === record}
-            onClick={() => {
-              onAddLabEntry({
-                sessionId: 4,
-                sessionTitle: session.title,
-                title: 'DNA replication reflection',
-                notes: record,
-              });
-              setLogged(record);
-              voice.read('Your reflection is saved in the Lab Log.');
-            }}
-          >
-            {logged === record ? 'Saved to Lab Log' : 'Save reflection to Lab Log'}
-          </button>
-        </>
-      )}
-      <Assignment />
-    </div>
+  const max = Math.max(
+    props.checkpoint?.unlocked ?? 0,
+    teacherUnlocked ? 2 : !complete ? 0 : !activityDone ? 1 : 2,
   );
-  const quiz = useGuidedCheck(props, voice, step, setStep, go, revisit);
+
+  const quiz = useGuidedCheck(props, voice, step, setStep, go, <Assignment />);
 
   function go(n: number) {
-    if (step === n || n > max) return;
-    if (step === 5) quiz.resetScore();
+    if (step === n || (!teacherUnlocked && n > max)) return;
+    if (step === 3) quiz.resetScore();
     setStep(n);
     voice.read(
       [
-        claim + ' Give one reason for your choice.',
-        revealed ? predictionAnswer : growth,
         labInstruction(placed, built),
         show ? current[1] + (last ? ' ' + importance : '') : current[0],
         quiz.prompt,
@@ -270,14 +168,16 @@ export function Session4Replication(props: SessionComponentProps) {
     );
     window.scrollTo(0, 0);
   }
+
   function next(n: number, text: string) {
     return (
-      <button className="lesson-next" disabled={n > max} onClick={() => go(n)}>
+      <button className="lesson-next" disabled={!teacherUnlocked && n > max} onClick={() => go(n)}>
         {text}
         <ArrowRight />
       </button>
     );
   }
+
   function dock(index: number) {
     if (complete || building) return;
     if (index !== placed) {
@@ -286,9 +186,13 @@ export function Session4Replication(props: SessionComponentProps) {
       return;
     }
     playSuccessSfx();
-    setPlaced(placed + 1);
-    voice.read(labInstruction(placed + 1, built));
+    const nextPlaced = placed + 1;
+    setPlaced(nextPlaced);
+    if (nextPlaced === 5) onCheer('Two identical DNA copies!');
+    else onCheer(`${enzymes[placed][0]} docked!`);
+    voice.read(labInstruction(nextPlaced, built));
   }
+
   function pair(base: string) {
     const site = sites[built];
     if (base !== site.match) {
@@ -301,107 +205,67 @@ export function Session4Replication(props: SessionComponentProps) {
       return;
     }
     playSuccessSfx();
-    setBuilt(built + 1);
-    voice.read(labInstruction(placed, built + 1));
+    const nextBuilt = built + 1;
+    setBuilt(nextBuilt);
+    if (nextBuilt === 12) onCheer('Strands built! Time to seal.');
+    voice.read(labInstruction(placed, nextBuilt));
   }
+
   function revealAnswer() {
     setShow(true);
+    playSuccessSfx();
     voice.read(current[1] + (last ? ' ' + importance : ''));
   }
+
+  const record = responses
+    .map((r, i) => r.trim() && prompts[i][0] + ' ' + r.trim())
+    .filter(Boolean)
+    .join('\n');
+
+  const target =
+    !building && !complete ? (
+      <button
+        key={placed}
+        type="button"
+        className="rep-target"
+        aria-label={'Dock ' + enzymes[placed][0] + ' on DNA'}
+        onClick={() => dock(placed)}
+      />
+    ) : null;
   return (
     <div className="anatomy organization replication">
       <div className="flex items-center justify-between gap-2">
-        <LessonTitle lesson={props} />
+        <LessonTitle lesson={{ ...props, cheerMessage: null }} />
         <VoiceSwitch on={narrationOn} toggle={onToggleNarration} />
       </div>
       <nav className="org-progress" aria-label="Lesson activities">
-        {[...session.stepLabels, 'Check'].map((label, i) => (
-          <button
-            key={label}
-            aria-label={label}
-            aria-current={Math.min(4, step) === i ? 'step' : undefined}
-            disabled={i > max}
-            onClick={() => go(i)}
-          >
-            {i > max ? (
-              <LockKeyhole size={12} />
-            ) : i < step ? (
-              <CheckCircle2 size={14} />
-            ) : (
-              <b>{i + 1}</b>
-            )}
-            {label}
-          </button>
-        ))}
-      </nav>
-      {step === 0 && (
-        <section className="lesson-panel org-sheet">
-          <div className="lesson-heading">
-            <h2>DNA’s contributors</h2>
-            <span>Opening poll</span>
-          </div>
-          <blockquote>“{claim}”</blockquote>
-          {poll()}
-          {guide}
-          <label>
-            My reason
-            <GrowingTextarea
-              rows={2}
-              value={reason}
-              maxLength={400}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="I think this because…"
-            />
-          </label>
-          {next(1, 'Make a prediction')}
-        </section>
-      )}
-      {step === 1 && (
-        <section className="lesson-panel org-sheet">
-          <div className="lesson-heading">
-            <h2>Guess the DNA picture</h2>
-            <span>Cell division</span>
-          </div>
-          <GrowthPicture revealed={revealed} />
-          {revealed && <p>{growth}</p>}
-          {guide}
-          {revealed ? (
-            <>
-              {prediction.trim() && (
-                <p>
-                  <b>Your prediction</b> · {prediction}
-                </p>
+        {session.stepLabels.map((label, i) => {
+          const locked = !teacherUnlocked && i > max;
+          const completed = step === 3 || (i === 0 && complete) || (i === 1 && activityDone);
+          return (
+            <button
+              key={label}
+              aria-label={label}
+              data-done={completed && Math.min(2, step) !== i}
+              aria-current={Math.min(2, step) === i ? 'step' : undefined}
+              disabled={locked}
+              onClick={() => go(i)}
+            >
+              {locked ? (
+                <LockKeyhole size={13} />
+              ) : completed ? (
+                <CheckCircle2 size={14} />
+              ) : (
+                <b>{i + 1}</b>
               )}
-              {next(2, 'Open the replication lab')}
-            </>
-          ) : (
-            <>
-              <label>
-                My prediction
-                <GrowingTextarea
-                  rows={2}
-                  value={prediction}
-                  maxLength={400}
-                  onChange={(e) => setPrediction(e.target.value)}
-                  placeholder="How could both cells get a copy?"
-                />
-              </label>
-              <button
-                className="lesson-next"
-                onClick={() => {
-                  setRevealed(true);
-                  voice.read(predictionAnswer);
-                }}
-              >
-                {prediction.trim() ? 'Compare my prediction' : 'I answered aloud'}
-                <ArrowRight />
-              </button>
-            </>
-          )}
-        </section>
-      )}
-      {step === 2 && (
-        <section ref={lab} className="lesson-panel org-sheet rep-lab">
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {step === 0 && (
+        <section className="lesson-panel org-sheet rep-lab">
           <div className="lesson-heading">
             <h2>
               {complete
@@ -414,36 +278,64 @@ export function Session4Replication(props: SessionComponentProps) {
             </h2>
             <span>{building ? built + ' of 12 bases' : placed + ' of 5 enzymes'}</span>
           </div>
-          <ol className="rep-stages">
+          <ol className="rep-stages" aria-label="Replication stages">
             {['Unzip', 'Build', 'Seal'].map((name, i) => (
               <li
                 key={name}
-                aria-current={stage === i ? 'step' : undefined}
+                aria-current={!complete && stage === i ? 'step' : undefined}
                 data-done={complete || stage > i}
               >
-                {i + 1}　{name}
+                {name}
               </li>
             ))}
           </ol>
-          <ReplicationDiagram
-            placed={placed}
-            built={built}
-            enzyme={building ? undefined : enzymes[placed]?.[0]}
-            dock={() => dock(placed)}
-          />
+          <LabModel
+            target={target}
+            lesson={props}
+            title={
+              complete
+                ? 'Replication result'
+                : building
+                  ? built < 6
+                    ? 'Toward the fork →'
+                    : built < 9
+                      ? '← Fragment 1'
+                      : '← Fragment 2'
+                  : [
+                      'Double helix',
+                      'Unwind DNA',
+                      'Replication fork',
+                      'RNA primers',
+                      'Join fragments',
+                    ][placed]
+            }
+            model={{ kind: 'replication', placed, built }}
+            legend={
+              placed > 0 && placed < 4
+                ? ['', 'Purple · Topoisomerase', 'Pink · Helicase', 'Gold · RNA primers'][placed]
+                : undefined
+            }
+          >
+            <ReplicationDiagram target={target} placed={placed} built={built} />
+          </LabModel>
           {placed >= 4 && (
             <div className="rep-key">
               <span>Original strand</span>
               <span>New strand</span>
+              {building && built > 0 && (
+                <small>
+                  Last pair {sites[built - 1].template}–{sites[built - 1].match}
+                </small>
+              )}
             </div>
           )}
           {guide}
           {complete ? (
-            <>
-              {next(3, 'DNA in everyday life')}
+            <div className="rep-finish">
               <button
                 className="rep-secondary"
                 onClick={() => {
+                  window.scrollTo(0, 0);
                   setPlaced(0);
                   setBuilt(0);
                   voice.read(labInstruction(0, 0));
@@ -452,7 +344,8 @@ export function Session4Replication(props: SessionComponentProps) {
                 <RotateCcw size={15} />
                 Replay lab
               </button>
-            </>
+              {next(1, 'Activity')}
+            </div>
           ) : building ? (
             <div className="rep-votes rep-pairs">
               {bases[built].map((v) => (
@@ -468,6 +361,7 @@ export function Session4Replication(props: SessionComponentProps) {
                   key={i}
                   disabled={placed > i}
                   data-active={i === placed}
+                  aria-current={i === placed ? 'step' : undefined}
                   onClick={() => dock(i)}
                 >
                   {enzymes[i][0]}
@@ -477,24 +371,27 @@ export function Session4Replication(props: SessionComponentProps) {
           )}
         </section>
       )}
-      {step === 3 && (
-        <section className="lesson-panel org-sheet">
+
+      {step === 1 && (
+        <section className="lesson-panel org-sheet rep-discuss">
           <div className="lesson-heading">
-            <h2>DNA in everyday life</h2>
-            <span>{question + 1} of 4</span>
+            <h2>Replication review</h2>
+            <span>
+              {question + 1} of {prompts.length}
+            </span>
           </div>
           <progress
             className="w-full h-2"
             aria-label="Discussion progress"
             value={question + Number(show)}
-            max={4}
+            max={prompts.length}
           />
-          {show && <h3>{current[0]}</h3>}
-          {guide}
+
           {!show ? (
             <>
+              {guide}
               <label>
-                Your answer
+                Your answer (optional)
                 <GrowingTextarea
                   rows={3}
                   value={responses[question]}
@@ -506,18 +403,44 @@ export function Session4Replication(props: SessionComponentProps) {
                 />
               </label>
               <button className="lesson-next" onClick={revealAnswer}>
-                Compare answers <ArrowRight />
+                {responses[question].trim() ? 'Compare answers' : 'Show sample answer'}{' '}
+                <ArrowRight />
               </button>
             </>
           ) : (
             <>
+              <h3>{current[0]}</h3>
               {responses[question].trim() && (
-                <p>
-                  <b>Your answer</b> · {responses[question]}
+                <p className="rep-response">
+                  <b>Your answer</b>
+                  {responses[question]}
                 </p>
               )}
+              <LessonVoice title="Sample answer" voice={voice} on={narrationOn} />
               {last ? (
-                next(4, 'Start knowledge check')
+                <>
+                  {record && (
+                    <button
+                      type="button"
+                      className="rep-secondary"
+                      disabled={logged === record}
+                      onClick={() => {
+                        onAddLabEntry({
+                          sessionId: 4,
+                          sessionTitle: session.title,
+                          title: 'DNA replication notes',
+                          notes: record,
+                        });
+                        setLogged(record);
+                        onCheer('Saved to Lab Log!');
+                        voice.stop();
+                      }}
+                    >
+                      {logged === record ? 'Saved to Lab Log' : 'Save notes to Lab Log'}
+                    </button>
+                  )}
+                  {next(2, 'Start knowledge check')}
+                </>
               ) : (
                 <button
                   className="lesson-next"

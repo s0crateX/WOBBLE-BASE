@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reference, referenceDNA, describeEdit, examples } from './wobble';
+import { enzymeScenario, reference, referenceDNA, describeEdit, examples } from './wobble';
 test('Session 7 reads the template, mRNA and paired tRNA in the displayed directions', () => {
   assert.deepEqual(reference.codons, ['AUG', 'CCU', 'GAA']);
   assert.deepEqual(reference.anticodons, ['UAC', 'GGA', 'CUU']);
@@ -20,4 +20,16 @@ test('a single edit changes only one codon and does not assign a tRNA to a stop'
   assert.equal(change.trace.chain[1], 'His');
   assert.equal(stop.trace.anticodons[2], '—');
   assert.equal(stop.trace.chain[2], 'STOP');
+});
+
+test('the fictional food comparison separates silent, changed and incomplete chains', () => {
+  const baseline = enzymeScenario(referenceDNA);
+  assert.deepEqual(enzymeScenario('TACGGGCTT'), baseline);
+  const swap = enzymeScenario('TACGTACTT');
+  assert.equal(swap.a, baseline.b);
+  assert.equal(swap.b, baseline.a);
+  for (const dna of ['TACGGAATT', 'AACGGACTT']) {
+    assert.equal(enzymeScenario(dna).a, 'Cannot grow');
+    assert.equal(enzymeScenario(dna).b, 'Cannot grow');
+  }
 });

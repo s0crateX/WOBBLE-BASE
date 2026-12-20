@@ -1,37 +1,4 @@
-import { MutationPicture } from './MutationPictures';
-import type { MutagenCause } from '../lib/curriculum';
-
-export function RecallArt({ cause }: { cause: MutagenCause }) {
-  if (cause !== 'chemical') return <MutationPicture scene={cause} />;
-  return (
-    <svg
-      className="s6-picture"
-      viewBox="0 0 320 128"
-      role="img"
-      aria-label="A lit cigarette giving off smoke"
-    >
-      <g transform="rotate(-9 150 92)">
-        <rect x="56" y="84" width="170" height="20" rx="4" fill="#f8f4de" />
-        <path d="M60 84H103V104H60Q56 104 56 100V88Q56 84 60 84" fill="#eeb55f" />
-        <path d="M111 84V104" stroke="#ad986c" strokeWidth="3" />
-        <rect x="212" y="84" width="18" height="20" rx="4" fill="#ff7659" />
-        <path d="M226 84L236 88L232 96L236 102L225 104" fill="#adb1ba" />
-      </g>
-      {[0, 1, 2].map((i) => (
-        <path
-          key={i}
-          d="M220 69C245 53 192 45 218 29Q240 16 212 8"
-          transform={'translate(' + i * 13 + ' ' + -i * 2 + ')'}
-          fill="none"
-          stroke="#d4dff6"
-          strokeWidth={7 - i}
-          opacity={0.75 - i * 0.2}
-          strokeLinecap="round"
-        />
-      ))}
-    </svg>
-  );
-}
+import { useId } from 'react';
 function Particle({ x, y }: { x: number; y: number }) {
   return (
     <g transform={'translate(' + x + ' ' + y + ')'}>
@@ -60,6 +27,7 @@ function Food({ x, y }: { x: number; y: number }) {
   );
 }
 export function BenefitArt({ index, present }: { index: number; present: boolean }) {
+  const id = useId();
   const alts = [
     'Lactase enzyme and milk sugar',
     'Red blood cells and malaria exposure',
@@ -69,19 +37,19 @@ export function BenefitArt({ index, present }: { index: number; present: boolean
   return (
     <svg
       className="benefit-art"
-      viewBox="0 0 340 132"
+      viewBox={present ? '0 0 340 132' : '96 0 254 132'}
       role="img"
       aria-label={
         alts[index] + (present ? ', with exposure or resource' : ', without exposure or resource')
       }
     >
       <defs>
-        <radialGradient id="b7-red">
+        <radialGradient id={id + 'red'}>
           <stop stopColor="#b53250" />
           <stop offset=".7" stopColor="#ff908c" />
           <stop offset="1" stopColor="#d8405d" />
         </radialGradient>
-        <linearGradient id="b7-green" x2="0" y2="1">
+        <linearGradient id={id + 'green'} x2="0" y2="1">
           <stop stopColor="#95efd6" />
           <stop offset="1" stopColor="#25b5aa" />
         </linearGradient>
@@ -91,7 +59,7 @@ export function BenefitArt({ index, present }: { index: number; present: boolean
           <g transform="translate(226 65)">
             <path
               d="M-15 -42C25 -62 65 -28 53 11S10 59 -22 45Q-67 27 -45 1L-23 1Q-12 17 0 4Q11 -11 -12 -15L-36 -15Q-45 -34 -15 -42"
-              fill="url(#b7-green)"
+              fill={'url(#' + id + 'green)'}
               stroke="#bef6e8"
               strokeWidth="2"
             />
@@ -137,7 +105,7 @@ export function BenefitArt({ index, present }: { index: number; present: boolean
               rx="45"
               ry="27"
               transform={'rotate(' + a + ' ' + x + ' ' + y + ')'}
-              fill="url(#b7-red)"
+              fill={'url(#' + id + 'red)'}
             />
           ))}
           {present && (
@@ -198,7 +166,7 @@ export function BenefitArt({ index, present }: { index: number; present: boolean
                 width="84"
                 height="40"
                 rx="20"
-                fill="url(#b7-green)"
+                fill={'url(#' + id + 'green)'}
                 stroke="#baf8e0"
                 strokeWidth="2"
               />
@@ -218,14 +186,6 @@ export function BenefitArt({ index, present }: { index: number; present: boolean
             </g>
           )}
         </>
-      )}
-      {!present && (
-        <g className="b7-fade" fill="#cdd9fb" textAnchor="middle" fontSize="14" fontWeight="700">
-          <path d="M44 48H110" stroke="#8aa2d1" strokeWidth="2" strokeDasharray="4 4" />
-          <text x="77" y="77">
-            {['No dairy', 'No malaria', 'No exposure', 'No nylon waste'][index]}
-          </text>
-        </g>
       )}
     </svg>
   );

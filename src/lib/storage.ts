@@ -1,7 +1,8 @@
 import { SESSIONS } from './curriculum';
 
 export interface Checkpoint {
-  step: 0 | 1 | 2 | 3 | 4;
+  work?: Record<string, unknown>;
+  step: 0 | 1 | 2;
   unlocked: number;
   question: number;
   missed: number[];
@@ -33,7 +34,8 @@ export interface LabNotebookEntry {
 export interface WobbleStoreState {
   nickname: string;
   checkpoint?: Checkpoint;
-  highestCompleted: number; // 0..8
+  highestCompleted: number; // Contiguous progress from session 1
+  extraCompleted?: number[]; // Sessions finished ahead in the unlocked demo
   geneBadges: Record<GeneCaseId, boolean>;
   labNotebook: LabNotebookEntry[];
   graphicsPref: GraphicsPreference;
@@ -117,6 +119,24 @@ function validEntry(entry: LabNotebookEntry) {
       entry.aminoAcids.every(value => typeof value === 'string')));
 }
 
+export function completeSession(state: WobbleStoreState, id: number): WobbleStoreState {
+  if (id <= state.highestCompleted || state.extraCompleted?.includes(id)) return state;
+  const pending = new Set(state.extraCompleted);
+  pending.add(id);
+  let highestCompleted = state.highestCompleted;
+  while (pending.delete(highestCompleted + 1)) highestCompleted++;
+  return {
+    ...state,
+    highestCompleted,
+    extraCompleted: pending.size ? [...pending] : undefined,
+    checkpoint: highestCompleted > state.highestCompleted ? undefined : state.checkpoint,
+  };
+}
+
+export function completedCount(state: WobbleStoreState) {
+  return state.highestCompleted + (state.extraCompleted?.length ?? 0);
+}
+
 function parseProgress(data: Partial<WobbleStoreState>) {
   const { highestCompleted = 0, labNotebook = [], checkpoint } = data;
   const geneBadges = getDefaultGeneBadges();
@@ -127,6 +147,7 @@ function parseProgress(data: Partial<WobbleStoreState>) {
       !Array.isArray(labNotebook) || !labNotebook.every(validEntry)) {
     throw new Error('Invalid learner data');
   }
+  let normalizedCheckpoint: Checkpoint | undefined;
   if (checkpoint !== undefined) {
     const { step, unlocked, question, missed, open } = checkpoint;
     const total = SESSIONS[highestCompleted]?.quiz.length ?? 0;
@@ -135,8 +156,23 @@ function parseProgress(data: Partial<WobbleStoreState>) {
         !Number.isInteger(question) || question < 0 || question >= total ||
         !Array.isArray(missed) || !missed.every(i => Number.isInteger(i) && i >= 0 && i < total) ||
         typeof open !== 'boolean') throw new Error('Invalid checkpoint');
+    // Clamp legacy 5-step checkpoints (0..4) to the 3-step flow (0..2).
+    normalizedCheckpoint = {
+      step: Math.min(step, 2) as 0 | 1 | 2,
+      unlocked: Math.min(unlocked, 2),
+      question,
+      missed,
+      open,
+      ...(checkpoint.work && typeof checkpoint.work === 'object' && !Array.isArray(checkpoint.work)
+        ? { work: checkpoint.work } : {}),
+    };
   }
-  return { highestCompleted, labNotebook, geneBadges, checkpoint };
+  const extraCompleted = Array.isArray(data.extraCompleted)
+    ? [...new Set(data.extraCompleted.filter(id => Number.isInteger(id) && id > highestCompleted + 1 && id <= SESSIONS.length))]
+    : [];
+  return { highestCompleted, labNotebook, geneBadges, checkpoint: normalizedCheckpoint,
+    ...(extraCompleted.length ? {extraCompleted} : {}) };
+
 }
 
 export function persistState(state: WobbleStoreState, teacherDemo = false): boolean {
@@ -146,6 +182,7 @@ export function persistState(state: WobbleStoreState, teacherDemo = false): bool
       if (snapshots.get(key) !== localStorage.getItem(key)) return false;
       const raw = JSON.stringify({
         highestCompleted: state.highestCompleted, geneBadges: state.geneBadges,
+        extraCompleted: teacherDemo ? state.extraCompleted : undefined,
         labNotebook: state.labNotebook, checkpoint: state.checkpoint,
       });
       localStorage.setItem(key, raw);
@@ -183,7 +220,7 @@ export function buildLabReportHtml(state: WobbleStoreState): string {
     .map(
       (entry) => `
       <tr>
-        <td><strong>S${entry.sessionId}</strong><br/><small>${escapeHtml(entry.sessionTitle)}</small></td>
+        <td><strong>S${entry.sessionId}</strong><br/><small>${escapeHtml(entry.sessionTitle)}</small><br/><small>${escapeHtml(new Date(entry.timestamp).toLocaleString("en-US"))}</small></td>
         <td><strong>${escapeHtml(entry.title)}</strong>${entry.notes ? `<div class="note">${escapeHtml(entry.notes)}</div>` : ''}</td>
         <td class="mono">${entry.originalDna ? `Orig: ${escapeHtml(entry.originalDna)}` : ''}${entry.mutatedDna ? `<br/>Mut: ${escapeHtml(entry.mutatedDna)}` : ''}${entry.mrna ? `<br/>mRNA: ${escapeHtml(entry.mrna)}` : ''}</td>
         <td>${entry.aminoAcids?.length ? `<span class="mono">${escapeHtml(entry.aminoAcids.join(' - '))}</span><br/>` : ''}${entry.traitOrEffect ? escapeHtml(entry.traitOrEffect) : '—'}</td>
@@ -195,6 +232,7 @@ export function buildLabReportHtml(state: WobbleStoreState): string {
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>WOBBLE BASE Lab Summary — ${escapeHtml(state.nickname || 'Student')}</title>
 <style>
   body{font-family:system-ui,-apple-system,sans-serif;color:#241c47;max-width:860px;margin:24px auto;padding:0 16px;line-height:1.5}
@@ -204,12 +242,22 @@ export function buildLabReportHtml(state: WobbleStoreState): string {
   th,td{border:1.5px solid #241c47;padding:8px 10px;text-align:left;vertical-align:top}
   th{background:#eef6ff}
   .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
-  .note{margin-top:4px;color:#58507a}
+  .note{margin-top:4px;color:#58507a;white-space:pre-wrap}
+  td{overflow-wrap:anywhere}
+  @media screen and (max-width:620px){
+    body{margin:16px auto;padding:0 12px}
+    h1{font-size:19px}
+    table,tbody,tr,td{display:block}
+    thead,td:empty{display:none}
+    tr{border:1px solid #dad4ef;border-radius:12px;margin-bottom:12px;padding:10px}
+    td{border:0;padding:3px}
+    td:first-child{color:#5539b4}
+  }
 </style>
 </head>
 <body>
   <h1>WOBBLE BASE — Grade 9 DNA & Mutation Lab Summary</h1>
-  <div class="meta">Learner / Group: <strong>${escapeHtml(state.nickname || 'Student')}</strong> · Date: ${dateStr} · Sessions Completed: ${state.highestCompleted}/8 · Session 8 Gene Badges: ${badgeCount}/4</div>
+  <div class="meta">Learner / Group: <strong>${escapeHtml(state.nickname || 'Student')}</strong> · Date: ${dateStr} · Sessions Completed: ${completedCount(state)}/8 · Session 8 Gene Badges: ${badgeCount}/4</div>
   ${
     state.labNotebook.length === 0
       ? '<p>No lab observations recorded yet.</p>'

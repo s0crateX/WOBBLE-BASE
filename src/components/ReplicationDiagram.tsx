@@ -193,7 +193,7 @@ function Copies({ built, sealed }: { built: number; sealed: boolean }) {
                           height="26"
                           rx="7"
                           fill={active ? '#ffda67' : filled ? color : '#293754'}
-                          stroke={filled ? 'none' : active ? '#ffda67' : '#7383a9'}
+                          stroke={filled || active ? 'none' : '#7383a9'}
                           strokeDasharray="3 2"
                         />
                         <text
@@ -216,26 +216,16 @@ function Copies({ built, sealed }: { built: number; sealed: boolean }) {
   );
 }
 
-const targets = [
-  [28, 49],
-  [60, 49],
-  [12, 36],
-  [31, 36],
-  [50, 71],
-];
 export function ReplicationDiagram({
   placed,
   built,
-  enzyme,
-  dock,
+  target,
 }: {
   placed: number;
   built: number;
-  enzyme?: string;
-  dock: () => void;
+  target?: React.ReactNode;
 }) {
   const sealed = placed === 5;
-  const [x, y] = targets[placed] ?? [0, 0];
   return (
     <div className="rep-diagram">
       <svg
@@ -255,16 +245,26 @@ export function ReplicationDiagram({
         fontWeight="700"
       >
         {placed < 4 ? <Fork placed={placed} /> : <Copies built={built} sealed={sealed} />}
+        {!target && placed === 4 && built === 12 && (
+          <path
+            d="M171 120v14m-4 -4 4 4 4 -4"
+            stroke="#ffda67"
+            strokeWidth="3"
+            strokeLinecap="round"
+            fill="none"
+          />
+        )}
       </svg>
-      {enzyme && (
-        <button
-          className="rep-target"
-          style={{ left: x + '%', top: y + '%' }}
-          aria-label={'Place ' + enzyme + ' on DNA'}
-          onClick={dock}
+      {target && (
+        <div
+          className="rep-anchor"
+          style={{
+            left: [76, 28, 11, 23, 50][placed] + '%',
+            top: [49, 49, 19, 29, 72][placed] + '%',
+          }}
         >
-          {placed + 1}
-        </button>
+          {target}
+        </div>
       )}
     </div>
   );

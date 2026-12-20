@@ -66,8 +66,8 @@ export const TeacherSettingsSheet: React.FC<TeacherSheetProps> = ({
           </button>
         )}
         <section>
-          <h3>DNA model</h3>
-          <p>Auto selects {isLowSpec ? '2D to reduce graphics load' : '3D on this device'}.</p>
+          <h3>Simulation graphics</h3>
+          <p>Auto uses 3D when WebGL is available.{isLowSpec ? ' Try 2D if the model feels slow.' : ''}</p>
           <div role="group" aria-label="Graphics mode" className="mode-choice">
             {(['auto', 'lite2d', '3d'] as const).map(mode => (
               <button key={mode} aria-pressed={store.graphicsPref === mode}

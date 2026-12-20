@@ -1,15 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
-import {
-  CODON_TABLE,
-  RNA_BASE_COLOR,
-  getSynonymousCodons,
-  type RnaBase,
-} from '../lib/genetics';
-import { playTapSfx, speakText } from '../lib/audio';
+import { CODON_TABLE, getSynonymousCodons } from '../lib/genetics';
+import { playTapSfx, speakText, stopSpeaking } from '../lib/audio';
 import { BottomSheet } from './SharedUI';
 
-const RNA_BASES: RnaBase[] = ['U', 'C', 'A', 'G'];
+const bases = ['U', 'C', 'A', 'G'] as const;
+const spell = (codon: string) => codon.split('').join(' ');
 
 interface CodonChartSheetProps {
   open: boolean;
@@ -17,113 +13,177 @@ interface CodonChartSheetProps {
   onClose: () => void;
 }
 
-export const CodonChartSheet: React.FC<CodonChartSheetProps> = ({
-  open,
-  initialCodon,
-  onClose,
-}) => {
-  const [b1, setB1] = useState<RnaBase>('A');
-  const [b2, setB2] = useState<RnaBase>('U');
-  const [b3, setB3] = useState<RnaBase>('G');
-
-  useEffect(() => {
-    if (!initialCodon) return;
-    const clean = initialCodon.toUpperCase().replace(/T/g, 'U').replace(/[^AUCG]/g, '');
-    if (clean.length === 3) {
-      setB1(clean[0] as RnaBase);
-      setB2(clean[1] as RnaBase);
-      setB3(clean[2] as RnaBase);
-    }
-  }, [initialCodon, open]);
-
-  const codon = `${b1}${b2}${b3}`;
-  const info = CODON_TABLE[codon];
-  const synonyms = useMemo(
-    () => (info ? getSynonymousCodons(info.short) : []),
-    [info],
-  );
-
+export function CodonChartSheet({ open, initialCodon, onClose }: CodonChartSheetProps) {
+  const initial = initialCodon?.trim().toUpperCase().replaceAll('T', 'U');
   return (
     <BottomSheet
       open={open}
       title="mRNA codon chart"
-      subtitle="Choose one base per row or tap a codon below."
+      subtitle="Read 5′ → 3′. Pick bases or tap a codon."
       onClose={onClose}
     >
-      <div className="base-picker">
-        {([setB1, setB2, setB3] as const).map((choose, index) => {
-          const label = ['1st base', '2nd base', '3rd base'][index];
-          return (
-            <div key={label} role="group" aria-label={label}>
-              <span>{label}{index === 2 && <small>Wobble</small>}</span>
-              {RNA_BASES.map(base => (
-                <button key={base} aria-pressed={codon[index] === base}
-                  style={{ borderBottomColor: RNA_BASE_COLOR[base] }}
-                  onClick={() => { playTapSfx(); choose(base); }}>
-                  {base}
-                </button>
-              ))}
-            </div>
-          );
-        })}
-      </div>
+      <CodonLookup initial={initial && /^[UCAG]{3}$/.test(initial) ? initial : 'AUG'} />
+    </BottomSheet>
+  );
+}
 
+function CodonLookup({ initial }: { initial: string }) {
+  const [codon, setCodon] = useState(initial);
+  const viewport = useRef<HTMLDivElement>(null);
+  const reveal = useRef(true);
+  const reading = useRef(false);
+  const info = CODON_TABLE[codon];
+  const name = info.name.replace(' (START)', '');
+  const others = getSynonymousCodons(info.short).filter((key) => key !== codon);
+
+  function stopReading() {
+    if (reading.current) stopSpeaking();
+    reading.current = false;
+  }
+
+  useLayoutEffect(() => stopReading, []);
+  function showSelection() {
+    const el = viewport.current;
+    const selected = el?.querySelector('button[aria-pressed=true]');
+    const header = el?.querySelector('thead');
+    if (!el || !selected || !header) return;
+    const bounds = selected.getBoundingClientRect();
+    const top = header.getBoundingClientRect().bottom;
+    const bottom = el.getBoundingClientRect().bottom;
+    if (bounds.top < top || bounds.bottom > bottom)
+      el.scrollTop += (bounds.top + bounds.bottom - top - bottom) / 2;
+  }
+
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    // The dialog gets its dimensions after showModal() and on rotation.
+    const observer = new ResizeObserver(showSelection);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (reveal.current) showSelection();
+  }, [codon]);
+
+  function choose(next: string, fromPicker = false) {
+    stopReading();
+    playTapSfx();
+    reveal.current = fromPicker;
+    if (fromPicker && next === codon) showSelection();
+    setCodon(next);
+  }
+
+  return (
+    <div className="codon-lookup">
+      <div className="base-picker">
+        {['1st base', '2nd base', '3rd base'].map((label, index) => (
+          <div key={label} role="group" aria-label={label}>
+            <span>
+              {label}
+              {index === 2 && <small>Wobble</small>}
+            </span>
+            {bases.map((base) => (
+              <button
+                key={base}
+                aria-pressed={codon[index] === base}
+                onClick={() => choose(codon.slice(0, index) + base + codon.slice(index + 1), true)}
+              >
+                {base}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
       <div className="codon-result">
         <div aria-live="polite" aria-atomic="true">
           <h3>
-            <code>{codon}</code> {info.name.replace(' (START)', '')} {!info.isStop && <small>({info.short})</small>}
+            <code>{codon}</code> {name} {!info.isStop && <small>({info.short})</small>}
             {info.isStart && <span>Start</span>}
           </h3>
           <p>
-            {info.isStop ? 'Stop codons' : 'Codons for ' + info.short}
-            {' · '}<strong>{synonyms.join(', ')}</strong>
+            {others.length ? (
+              <>
+                {info.isStop
+                  ? 'Other stops'
+                  : 'Other ' + info.short + ' codon' + (others.length === 1 ? '' : 's')}{' '}
+                · <strong>{others.join(', ')}</strong>
+              </>
+            ) : (
+              'Only codon for ' + name.toLowerCase()
+            )}
           </p>
         </div>
-        <button aria-label="Read codon decoding aloud" onClick={() =>
-          speakText(codon.split('').join(' ') + (info.isStop
-            ? ' signals a stop.' : ' codes for ' + info.name + '.') +
-            (synonyms.length > 1 ? ' Related codons include ' + synonyms.join(', ') + '.' : ''), true)
-        }>
+        <button
+          aria-label="Read codon decoding aloud"
+          onClick={() => {
+            reading.current = true;
+            speakText(
+              spell(codon) +
+                (info.isStop ? ' signals a stop.' : ' codes for ' + name + '.') +
+                (info.isStart ? ' This is the start codon.' : '') +
+                (others.length
+                  ? ' Related codons include ' + others.map(spell).join(', ') + '.'
+                  : ''),
+              true,
+            );
+          }}
+        >
           <Volume2 size={17} />
         </button>
       </div>
-
-      <h3 className="reference-heading">All 64 codons</h3>
-      <table className="codon-table" aria-label="First base by row, second base by column">
-        <thead>
-          <tr>
-            <th scope="col">1st</th>
-            {RNA_BASES.map(base => <th scope="col" key={base}>2nd {base}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {RNA_BASES.map(first => (
-            <tr key={first}>
-              <th scope="row">{first}</th>
-              {RNA_BASES.map(second => (
-                <td key={second}>
-                  {RNA_BASES.map(third => {
+      <div className="codon-scroll" ref={viewport} role="region" aria-label="All 64 codons">
+        <table
+          className="codon-table"
+          aria-label="All 64 mRNA codons. First base on the left, second across the top, third on the right."
+        >
+          <thead>
+            <tr>
+              <th scope="col">1st</th>
+              {bases.map((base) => (
+                <th scope="col" key={base} data-match={codon[1] === base}>
+                  2nd {base}
+                </th>
+              ))}
+              <th scope="col">3rd</th>
+            </tr>
+          </thead>
+          {bases.map((first) => (
+            <tbody key={first} data-selected={first === codon[0]}>
+              {bases.map((third, i) => (
+                <tr key={third}>
+                  {i === 0 && (
+                    <th scope="rowgroup" rowSpan={4} data-match={first === codon[0]}>
+                      {first}
+                    </th>
+                  )}
+                  {bases.map((second) => {
                     const key = first + second + third;
                     const entry = CODON_TABLE[key];
                     return (
-                      <button key={key} aria-pressed={key === codon}
-                        className={entry.isStart ? 'start' : entry.isStop ? 'stop' : ''}
-                        onClick={() => {
-                          playTapSfx();
-                          setB1(first);
-                          setB2(second);
-                          setB3(third);
-                        }}>
-                        <code>{key}</code> <span>{entry.short}</span>
-                      </button>
+                      <td key={key}>
+                        <button
+                          aria-pressed={key === codon}
+                          aria-label={key + ' ' + entry.name}
+                          className={entry.isStart ? 'start' : entry.isStop ? 'stop' : ''}
+                          onClick={() => choose(key)}
+                        >
+                          <code>{key}</code>
+                          <span>{entry.short}</span>
+                        </button>
+                      </td>
                     );
                   })}
-                </td>
+                  <th scope="row" data-match={first === codon[0] && third === codon[2]}>
+                    {third}
+                  </th>
+                </tr>
               ))}
-            </tr>
+            </tbody>
           ))}
-        </tbody>
-      </table>
-    </BottomSheet>
+        </table>
+      </div>
+    </div>
   );
-};
+}

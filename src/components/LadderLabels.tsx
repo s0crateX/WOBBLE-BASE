@@ -1,4 +1,12 @@
 import { DNA_BASE_INFO, type DnaBase } from '../lib/genetics';
+const clues = [
+  'Circle linking neighboring sugars along the outer rail',
+  'Five-sided shape joining a letter to the outer rail',
+  'Lettered part of a rung facing its partner',
+  'Short dashed links across the middle of a rung',
+  'Outlined unit containing one circle, one pentagon and one letter',
+];
+
 export function LadderLabels({
   matched,
   selectedHotspot,
@@ -188,7 +196,7 @@ export function LadderLabels({
             tabIndex={isDone ? -1 : 0}
             aria-disabled={isDone}
             aria-pressed={isSel}
-            aria-label={`Select ladder marker ${spot.n}`}
+            aria-label={`Select ladder marker ${spot.n}. ${clues[spot.n - 1]}${isDone ? '. Matched' : ''}`}
             className="cursor-pointer"
             onClick={() => !isDone && select(spot.n)}
             onKeyDown={(e) => {

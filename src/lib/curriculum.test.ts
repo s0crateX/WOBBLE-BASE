@@ -40,20 +40,22 @@ const keys = [
   ],
 ];
 
-test('all eight assessments preserve the lesson plan answer keys after shuffling', () => {
+test('all eight sessions use Explore / Activity / Check and distinct 4-choice A-D items', () => {
   assert.equal(SESSIONS.length, keys.length);
-  SESSIONS.forEach(({ id, quiz }, i) => {
+  SESSIONS.forEach(({ id, stepLabels, quiz }, i) => {
     assert.equal(id, i + 1);
+    assert.deepEqual(stepLabels, ['Explore', 'Activity', 'Check']);
     assert.equal(quiz.length, keys[i].length);
+
+    const seenOptionSets = new Set<string>();
     const round = shuffleQuiz(quiz);
-    round.forEach(({ answerIndex, options, matching }, j) => {
+    round.forEach(({ answerIndex, options }, j) => {
+      assert.equal(options.length, 4);
       assert.match(options[answerIndex], keys[i][j]);
-      assert.equal(Boolean(matching), id <= 2);
-      assert.equal(new Set(options).size, options.length);
+      assert.equal(new Set(options).size, 4);
+      const signature = [...options].sort().join('||');
+      assert.equal(seenOptionSets.has(signature), false);
+      seenOptionSets.add(signature);
     });
-    if (id <= 2) {
-      assert.equal(new Set(round.map((q) => q.answerIndex)).size, 5);
-      for (const q of round) assert.deepEqual(q.options, round[0].options);
-    }
   });
 });

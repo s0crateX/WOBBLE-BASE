@@ -91,6 +91,7 @@ export interface DevicePerformanceProfile {
   maxDpr: number;
 }
 
+let webgl2Available = false;
 let cachedGlSoftware: boolean | null = null;
 
 export function detectSoftwareWebGL(): boolean {
@@ -98,7 +99,8 @@ export function detectSoftwareWebGL(): boolean {
   if (typeof document === 'undefined') return false;
   try {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    const gl = canvas.getContext('webgl2');
+    webgl2Available = !!gl;
     if (!gl) {
       cachedGlSoftware = true;
       return true;
@@ -132,7 +134,7 @@ export function useDeviceProfile(pref: GraphicsPreference): DevicePerformancePro
       isSoftwareGl,
       isLowSpec,
       prefersReducedMotion,
-      recommendedMode: isLowSpec ? 'lite2d' : '3d',
+      recommendedMode: webgl2Available ? '3d' : 'lite2d',
       maxDpr,
     };
   });

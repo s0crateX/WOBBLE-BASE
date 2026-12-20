@@ -1,3 +1,4 @@
+import { useModelFocus } from '../hooks/useModelFocus';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -76,6 +77,7 @@ export function DnaExplorer({
   const [paused, setPaused] = useState(reduced);
   const [untwist, setUntwist] = useState(0);
   const [expanded, expand] = useState(false);
+  const expandButton = useModelFocus(expanded);
   const [controls, showControls] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -153,6 +155,7 @@ export function DnaExplorer({
   const playing = !paused && speed > 0 && (is3D || untwist < 0.99);
   const display = (
     <>
+      {!expanded && <p className="model-goal">Discover all five parts of the DNA ladder.</p>}
       <div className="model-surface">
         <div className="model-bar">
           <strong>DNA model</strong>
@@ -187,6 +190,7 @@ export function DnaExplorer({
             <span className="hidden sm:inline">{playing ? 'Pause' : 'Play'}</span>
           </button>
           <button
+            ref={expandButton}
             aria-label={expanded ? 'Exit fullscreen' : 'Fullscreen model'}
             onClick={expanded ? collapse : () => expand(true)}
           >
@@ -223,7 +227,7 @@ export function DnaExplorer({
           <div className="model-options">
             <div className="flex gap-1 flex-wrap">
               {(Object.keys(views) as DnaViewPreset[])
-                .filter((id) => is3D || id !== 'core')
+                .filter((id) => (is3D || id !== 'core') && (expanded || id !== 'nucleotide'))
                 .map((id) => (
                   <button key={id} aria-pressed={id === view} onClick={() => preset(id)}>
                     {views[id]}
@@ -268,6 +272,7 @@ export function DnaExplorer({
       </div>
     </>
   );
+  const remaining = (Object.keys(parts) as DnaPartKind[]).find(kind => !found.includes(kind));
   const guide = (
     <LessonVoice
       voice={voice}
@@ -288,11 +293,12 @@ export function DnaExplorer({
       <div className="lesson-stack">
         {!expanded && guide}
         <div className="lesson-panel">
-          <h3 className="font-extrabold">Find the five parts</h3>
+          <h3 className="font-extrabold">{remaining ? 'Find the five parts' : 'All five parts found!'}</h3>
           <div className="lesson-choices">
             {(Object.keys(parts) as DnaPartKind[]).map((kind) => (
               <button
                 key={kind}
+                className={remaining === kind ? 'lab-tour' : undefined}
                 aria-pressed={selection?.kind === kind}
                 onClick={() => inspect({ kind }, true)}
               >

@@ -29,13 +29,13 @@ test('activity choices preserve their identities and ordering puzzles start unso
   assert.deepEqual(scrambled([1, 2]), [2, 1]);
 });
 
-test('Match It Up keeps a single letter bank and uses each term once', () => {
-  const source = SESSIONS[1].quiz;
-  const round = shuffleQuiz(source);
-  assert.equal(new Set(round.map((q) => q.answerIndex)).size, 5);
-  for (const q of round) assert.deepEqual(q.options, round[0].options);
-  assert.deepEqual(
-    round.map((q) => q.options[q.answerIndex]),
-    ['Gene', 'Chromosome', 'Nucleus', 'DNA', 'Cell'],
-  );
+test('every session quiz independently shuffles four distinct A-D choices per item', () => {
+  for (const { quiz } of SESSIONS) {
+    const round = shuffleQuiz(quiz);
+    const sets = round.map((q) => {
+      assert.equal(q.options.length, 4);
+      return [...q.options].sort().join('|');
+    });
+    assert.equal(new Set(sets).size, quiz.length);
+  }
 });

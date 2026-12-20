@@ -32,6 +32,7 @@ export function spokenLesson(text: string) {
 export function useLessonVoice(enabled: boolean, introduction: string) {
   const [status, setStatus] = useState<Status>('idle');
   const [caption, setCaption] = useState(introduction);
+  const currentMessage = useRef(introduction);
   const active = useRef<SpeechSynthesisUtterance | null>(null);
   const cursor = useRef(0);
   const timeout = useRef<number | undefined>(undefined);
@@ -44,6 +45,7 @@ export function useLessonVoice(enabled: boolean, introduction: string) {
   const read = useCallback(
     (text: string, offset = 0) => {
       cancel();
+      currentMessage.current = text;
       setCaption(text);
       cursor.current = offset;
       if (!enabled) {
@@ -108,7 +110,7 @@ export function useLessonVoice(enabled: boolean, introduction: string) {
   // Start only on entry. Later messages run directly within the learner's tap.
   const initialRead = useRef(read);
   useEffect(() => {
-    const start = window.setTimeout(() => initialRead.current(introduction), 0);
+    const start = window.setTimeout(() => initialRead.current(currentMessage.current), 0);
     const hide = () => {
       if (document.hidden) {
         cancel();
@@ -120,7 +122,7 @@ export function useLessonVoice(enabled: boolean, introduction: string) {
       window.clearTimeout(start);
       document.removeEventListener('visibilitychange', hide);
     };
-  }, [cancel, introduction]);
+  }, [cancel]);
 
   return {
     status,

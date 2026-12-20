@@ -12,28 +12,19 @@
   gap: 6px;
 }
 .protein-trail {
-  flex-wrap: wrap;
+  display: block;
+  text-wrap: balance;
+  line-height: 1.55;
+  font-weight: 700;
   font-size: 13px;
-  font-weight: 750;
+  color: #255746;
 }
 .protein-trail li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #396458;
+  display: inline;
 }
-.protein-trail li:not(:last-child)::after {
-  content: '→';
-  color: #9688bc;
-}
-.protein-trail li[aria-current],
-.protein-trail li[aria-current] ~ li {
-  color: #645882;
-}
-.protein-trail li[aria-current] {
-  color: #5427c5;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.protein-trail li + li::before {
+  content: ' →\00a0';
+  color: #79699b;
 }
 .protein-bank,
 .protein-board div {
@@ -69,8 +60,9 @@
 }
 .protein-bank button[aria-pressed='true'],
 .protein-bases button[aria-pressed='true'] {
-  background: #ede7ff;
-  box-shadow: inset 0 0 0 2px #7753da;
+  background: #ffda67;
+  color: #241c47;
+  box-shadow: none;
   border-color: transparent;
 }
 .protein .traits button {
@@ -79,7 +71,7 @@
 }
 .protein .traits svg {
   width: 90%;
-  max-width: 112px;
+  max-width: 58px;
   margin: 0 auto 6px;
 }
 .protein label {
@@ -114,9 +106,11 @@
   background: #131c39;
   color: #fff;
   border-radius: var(--radius-panel);
-  padding: 14px;
+  padding: 10px;
   display: grid;
-  gap: 7px;
+  grid-template-columns: 1fr 2fr;
+  align-items: center;
+  gap: 5px;
   font-size: 13px;
 }
 .protein-board b {
@@ -124,7 +118,7 @@
   text-align: center;
   padding: 6px 0;
   border-radius: var(--radius-control);
-  font-size: 17px;
+  font-size: 15px;
   letter-spacing: 0.06em;
 }
 .protein-board b[data-filled='true'] {
@@ -243,5 +237,179 @@
   }
   .protein .protein-bank button {
     min-height: 36px;
+  }
+}
+
+@media (width < 40rem), (orientation: landscape) and (height <= 540px) {
+  main .protein .traits button {
+    padding: 5px 2px;
+    line-height: 1.25;
+    font-size: clamp(11px, 3.2vw, 12px);
+  }
+  main .protein .traits button svg {
+    width: 42px;
+    height: 32px;
+    margin: 0 auto 3px;
+  }
+  main .protein .protein-board b {
+    font-size: 14px;
+  }
+}
+
+.protein-board strong {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.protein-board small {
+  display: block;
+  font-size: 11px;
+  color: #cdd7fb;
+}
+.protein-key {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #554978;
+  font-size: 12px;
+  font-weight: 600;
+}
+.protein .org-sheet > .lab3:has(+ .protein-board) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.protein .lab3 + .protein-board {
+  margin-top: -10px;
+  border-radius: 0 0 16px 16px;
+}
+.protein .org-sheet {
+  gap: 10px;
+}
+
+.protein-edit-label {
+  font-size: 13px;
+}
+.protein .discussion .traits {
+  margin-block: 10px;
+}
+.protein .protein-bases button {
+  min-height: 43px;
+  font-size: 14px;
+}
+.protein .protein-bases small {
+  font-size: 11px;
+}
+.protein .lesson-check h3 {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.protein .lesson-complete > p.font-bold {
+  text-align: center;
+}
+main .protein .lesson-check .single button:disabled:not([data-result]) {
+  color: #665e7c;
+  opacity: 1;
+  box-shadow: none;
+}
+main .protein .lesson-panel .protein-outcome {
+  font-size: 13px;
+  line-height: 1.45;
+}
+main .protein .lab3 .protein-outcome {
+  padding: 9px;
+}
+@media (width < 760px) {
+  main .protein .lesson-heading h2 {
+    font-size: 16px;
+  }
+  main .protein .lesson-heading > span {
+    font-size: 12px;
+  }
+  main .protein .lesson-panel {
+    padding: 12px;
+    gap: 10px;
+  }
+  main .protein .lesson-caption p {
+    font-size: 13px;
+    line-height: 1.42;
+  }
+  main .protein .lesson-check progress + .lesson-caption p {
+    font-size: 14px;
+  }
+  main .protein .lesson-choices button {
+    font-size: 13px;
+    min-height: 40px;
+  }
+  main .protein .lesson-check .lesson-choices button {
+    min-height: 44px;
+  }
+  main .protein .lesson-next {
+    font-size: 14px;
+    min-height: 42px;
+  }
+  main .protein .protein-secondary {
+    min-height: 38px;
+    font-size: 13px;
+  }
+  main .protein .protein-bank button {
+    min-height: 40px;
+    font-size: 12px;
+  }
+  main .protein .traits button svg {
+    height: 26px;
+    margin-bottom: 2px;
+  }
+  main .protein .protein-board b {
+    font-size: 13px;
+    padding: 4px 0;
+  }
+  main .protein .discussion {
+    font-size: 13px;
+  }
+  .protein .protein-board {
+    grid-template-columns: minmax(84px, 1fr) 2.5fr;
+    padding: 8px 10px;
+  }
+  main .protein .protein-board strong {
+    font-size: 11.5px;
+  }
+  .protein-trail {
+    font-size: 12px;
+  }
+  .protein .codon-options b {
+    width: 23px;
+    height: 23px;
+    font-size: 12px;
+  }
+}
+@media (width < 375px) {
+  .protein .pathway-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .protein .protein-bases button {
+    padding: 0;
+    border-radius: 8px;
+  }
+}
+
+main .protein .lab-delta {
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 7px 10px;
+}
+main .protein .lab3 .protein-results {
+  background: white;
+}
+main .protein .lab3 .protein-board {
+  border-radius: 0;
+}
+main .protein .protein-results th:first-child {
+  padding-left: 5px;
+}
+main .protein .protein-results td {
+  overflow-wrap: anywhere;
+}
+@media (width >= 760px) {
+  main .protein .lab3:not([data-large='true']) canvas {
+    max-height: 32svh;
   }
 }

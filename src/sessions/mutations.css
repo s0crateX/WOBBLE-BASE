@@ -1,3 +1,7 @@
+.mutations .org-progress button[aria-current] {
+  border-color: transparent;
+  box-shadow: none;
+}
 .mutations .org-sheet {
   gap: 12px;
 }
@@ -25,7 +29,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .mutations .lesson-heading h2 {
-  font-size: clamp(17px, 4.9vw, 21px);
+  font-size: 20px;
 }
 .mut-sentence,
 .mut-board,
@@ -51,10 +55,6 @@
 }
 .mut-review button:last-child {
   grid-column: 1/-1;
-}
-.mutations .org-sheet .lesson-choices button {
-  justify-content: center;
-  text-align: center;
 }
 .mutations :is(button, summary, input, textarea):focus-visible {
   outline: 3px solid #7856dc;
@@ -92,10 +92,8 @@
 .mut-reference p {
   padding: 0 4px 6px;
 }
-.mut-board .mut-sequence b[data-base=''],
-.mut-concepts b[data-base=''] {
-  background: transparent;
-  border: 2px dashed #9eacd2;
+.mut-board:not(.mut-insert) .mut-sequence b {
+  flex: 0 0 min(52px, calc((100% - 36px) / 7));
 }
 .mut-insert .mut-sequence,
 .mut-insert .mut-gaps {
@@ -177,7 +175,7 @@
   background: var(--tile-bg, #344465);
   color: var(--tile-ink, white);
   line-height: 1.2;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
 }
 .mutations .mut-keys button {
@@ -188,14 +186,15 @@
   font-size: 11px;
   font-weight: 650;
 }
-.mutations .mut-keys button[aria-pressed='true'],
-.mut-sequence b[data-active='true'] {
-  outline: 2px solid white;
-  outline-offset: 2px;
-}
-.mutations .mut-keys button[aria-pressed='true']:not([data-base]) {
-  background: #ffdb70;
+.mutations .mut-keys button[aria-pressed='true'] {
+  background: #ffd23f;
   color: #241c47;
+  box-shadow: none;
+}
+.mut-keys button[aria-pressed='true'] small,
+.mut-sequence b[data-active='true'] {
+  text-decoration: underline 2px;
+  text-underline-offset: 2px;
 }
 .mutations [data-base='A'] {
   --tile-bg: #87d6ff;
@@ -239,39 +238,7 @@
   display: grid;
   gap: 8px;
   position: relative;
-  --symbol-ink: #5e43b3;
-  --symbol-bg: #e9e2ff;
   background: white;
-}
-.mut-concepts button:nth-child(2) {
-  --symbol-ink: #1f5f9a;
-  --symbol-bg: #dceeff;
-}
-.mut-concepts button:nth-child(3) {
-  --symbol-ink: #137052;
-  --symbol-bg: #d7f7e9;
-}
-.mut-concepts button:nth-child(4) {
-  --symbol-ink: #a6295f;
-  --symbol-bg: #ffe3ee;
-}
-.mut-symbol svg:first-child {
-  background: var(--symbol-bg);
-  color: var(--symbol-ink);
-  width: 32px;
-  height: 32px;
-  padding: 6px;
-  border-radius: var(--radius-control);
-}
-.mut-symbol svg + svg {
-  position: absolute;
-  right: 9px;
-  top: 9px;
-  color: #187254;
-}
-.mut-concepts b[data-base=''] {
-  border-color: #bd5582;
-  background: #fff3f7;
 }
 .mut-concepts button[data-seen='true'] {
   border-color: #96cfba;
@@ -282,28 +249,16 @@
   justify-content: center;
   gap: 4px;
 }
-.mut-concepts .mut-sequence {
-  gap: 3px;
-}
-.mut-concepts .mut-sequence b {
-  max-width: 27px;
-  min-height: 30px;
-  font-size: 13px;
-  border-radius: var(--radius-control);
-}
-.mut-concepts .mut-sequence b[data-active='true'] {
-  outline: 2px solid #5d40af;
-  outline-offset: 0;
-}
 .mut-concepts small {
   font-size: 12px;
   font-weight: 550;
 }
 .mut-concepts button[aria-pressed='true'],
 .mut-starters button[aria-pressed='true'] {
-  border-color: #7146d2;
-  box-shadow: inset 0 0 0 1px #7146d2;
-  background: #f1ebff;
+  border-color: transparent;
+  box-shadow: none;
+  background: #ffda67;
+  color: #241c47;
 }
 .mut-starters {
   grid-template-columns: 1fr;
@@ -384,7 +339,9 @@
   width: 100%;
 }
 @media (hover: hover) {
-  .mutations :is(.mut-concepts, .mut-starters, .lesson-choices) button:not(:disabled):hover,
+  .mutations
+    :is(.mut-concepts, .mut-starters, .lesson-choices)
+    button:not(:disabled, [aria-pressed='true']):hover,
   .mut-secondary:hover {
     border-color: #7957d1;
     background: #f1edff;
@@ -397,8 +354,7 @@
   .mutations :is(.mut-concepts, .mut-starters, .lesson-choices) button {
     transition:
       background-color 140ms,
-      border-color 140ms,
-      box-shadow 140ms;
+      border-color 140ms;
   }
 }
 @media (max-width: 639px) {
@@ -432,33 +388,9 @@
   }
 }
 @media (max-width: 639px) and (max-height: 680px) {
-  .mutations .mut-steps {
-    display: none;
-  }
   .mutations > .lesson-panel {
     padding: 9px;
     gap: 6px;
-  }
-  .mutations .org-sheet .lesson-choices.single {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
-  }
-  .mutations .org-sheet .lesson-choices.single button {
-    font-size: clamp(11px, 3.5vw, 13px);
-    padding-inline: 2px;
-  }
-  .mutations .mut-concepts .mut-symbol {
-    position: absolute;
-    right: 0;
-    top: 0;
-  }
-  .mut-symbol svg:first-child {
-    display: none;
-  }
-  .mut-symbol svg + svg {
-    top: 4px;
-    right: 3px;
-    width: 13px;
   }
   .mut-sentence {
     padding: 9px 12px;
@@ -507,13 +439,140 @@
     padding: 6px;
     gap: 4px;
   }
-  .mut-symbol svg:first-child {
-    width: 23px;
-    height: 23px;
-    padding: 3px;
-  }
+
   .mut-word > div > svg {
     width: 34px;
     height: 34px;
+  }
+}
+
+@media (width < 40rem), (orientation: landscape) and (height <= 540px) {
+  .mutations .mut-concepts {
+    gap: 7px;
+  }
+  .mutations .mut-concepts button {
+    padding: 6px 4px;
+    gap: 3px;
+    line-height: 1.25;
+    font-size: 12px;
+  }
+  .mutations .mut-concepts small {
+    font-size: 11px;
+  }
+}
+
+.mutations .clue-switch button[aria-pressed='true'] {
+  background: #ffda67;
+  box-shadow: none;
+}
+.mutations .mut-concepts button[data-seen='true']:not([aria-pressed='true']) {
+  background: #e8faf1;
+  color: #155c46;
+}
+.mutations .mut-finish {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.48;
+}
+.mutations .lesson-check h3 {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.mutations .lesson-complete > p.font-bold {
+  text-align: center;
+}
+main .mutations .lesson-check .single button:disabled:not([data-result]) {
+  color: #665e7c;
+  opacity: 1;
+  box-shadow: none;
+}
+.mutations progress {
+  accent-color: #7651db;
+}
+.mutations .mut-table th button {
+  min-height: 38px;
+}
+.mutations .lab3:has(+ .mut-board) {
+  border-radius: 18px 18px 0 0;
+}
+.mutations .lab3 + .mut-board {
+  margin-top: -12px;
+  border-radius: 0 0 18px 18px;
+}
+.mutations .lab3 .mut-board {
+  border-radius: 0;
+}
+@media (width < 760px) {
+  main .mutations .lesson-heading h2 {
+    font-size: 16px;
+  }
+  main .mutations .lesson-heading > span {
+    font-size: 12px;
+  }
+  main .mutations .lesson-panel {
+    padding: 12px;
+    gap: 9px;
+  }
+  .mutations .lab3 + .mut-board {
+    margin-top: -9px;
+  }
+  main .mutations .lesson-caption p,
+  .mutations .mut-finish,
+  .mutations .discussion {
+    font-size: 13px;
+    line-height: 1.42;
+  }
+  main .mutations .lesson-check progress + .lesson-caption p {
+    font-size: 14px;
+  }
+  main .mutations .lesson-choices.single button {
+    min-height: 42px;
+    font-size: 13px;
+  }
+  main .mutations .lesson-choices.single b {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+  main .mutations .lesson-next {
+    font-size: 14px;
+    min-height: 42px;
+  }
+  main .mutations .mut-secondary {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  main .mutations .mut-board {
+    padding: 9px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .mutations .mut-sequence b {
+    font-size: 14px;
+    min-height: 30px;
+  }
+  .mutations .mut-keys button {
+    font-size: 15px;
+    min-height: 40px;
+  }
+  .mutations .mut-keys small {
+    font-size: 11px;
+  }
+  .mutations label {
+    font-size: 13px;
+  }
+  .mutations .mut-table th,
+  .mutations .mut-table td {
+    padding: 4px 3px;
+  }
+  .mutations .mut-table th button {
+    flex-wrap: nowrap;
+  }
+  .mutations .mut-table th button svg {
+    flex-shrink: 1;
+  }
+  .mutations .mut-insert .mut-gaps button {
+    margin-inline: 2px;
   }
 }

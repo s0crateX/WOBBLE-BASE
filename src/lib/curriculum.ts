@@ -4,7 +4,6 @@ import type { GeneCaseId } from './storage';
 export interface QuizQuestion {
   prompt: string;
   options: string[];
-  matching?: boolean;
   answerIndex: number;
   hint: string;
   explanation: string;
@@ -18,12 +17,10 @@ export interface SessionMeta {
   topicTag: string;
   accent: string;
   summary: string;
-  stepLabels: [string, string, string, string];
+  stepLabels: [string, string, string];
   thinkPrompt: string;
   quiz: QuizQuestion[];
 }
-
-const anatomyTerms = ['Nucleotide', 'Hydrogen bonds', 'Double helix', 'Nitrogenous base', 'Sugar-phosphate backbone'];
 
 export const SESSIONS: SessionMeta[] = [
   {
@@ -33,46 +30,41 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Use models and labeled diagrams to represent the double helix structure of DNA.',
     topicTag: 'Double Helix Model',
     accent: '#FF4FA3',
-    summary: 'Identify ecosystems, assemble DNA, explore the model and sketch a labeled double helix.',
-    stepLabels: ['Recall', 'Puzzle', 'Lab', 'Sketch'],
+    summary: 'Explore the 3D DNA double helix, label the ladder, and check your understanding.',
+    stepLabels: ['Explore', 'Activity', 'Check'],
     thinkPrompt: 'Why do you think DNA is shaped like a twisted ladder instead of a flat one?',
     quiz: [
       {
         prompt: 'What is the twisted ladder shape of the DNA molecule called?',
-        matching: true,
-        options: anatomyTerms,
-        answerIndex: 2,
+        options: ['Double helix', 'Single strand', 'Flat sheet', 'Circular ring'],
+        answerIndex: 0,
         hint: 'Two strands twist around each other like a spiral staircase.',
         explanation: 'DNA forms a double helix, described by Watson and Crick in 1953 using X-ray images from Franklin and Wilkins.',
       },
       {
         prompt: 'Which structure forms the sides of the ladder from alternating sugars and phosphates?',
-        matching: true,
-        options: anatomyTerms,
-        answerIndex: 4,
+        options: ['Sugar-phosphate backbone', 'Nitrogenous base pair', 'Protein coat', 'Cell membrane'],
+        answerIndex: 0,
         hint: 'Two parts alternate along each outer rail.',
         explanation: 'Alternating deoxyribose sugar and phosphate groups form the sugar-phosphate backbone.',
       },
       {
         prompt: 'Which part of DNA carries the genetic code using A, T, C, and G?',
-        matching: true,
-        options: anatomyTerms,
-        answerIndex: 3,
+        options: ['Nitrogenous base', 'Deoxyribose sugar', 'Phosphate group', 'Nuclear pore'],
+        answerIndex: 0,
         hint: 'These form the colored rungs of the ladder.',
         explanation: 'The order of nitrogenous bases (Adenine, Thymine, Cytosine, Guanine) stores the genetic code.',
       },
       {
         prompt: 'What holds the two paired bases together across each rung (2 between A–T, 3 between G–C)?',
-        matching: true,
-        options: anatomyTerms,
-        answerIndex: 1,
+        options: ['Hydrogen bonds', 'Cell walls', 'Ribosome links', 'Lipid layers'],
+        answerIndex: 0,
         hint: 'They are weak individually, allowing DNA to unzip for copying.',
         explanation: 'Weak hydrogen bonds hold paired bases together—2 between A and T, and 3 between G and C.',
       },
       {
         prompt: 'What is one sugar, one phosphate, and one nitrogenous base together called?',
-        matching: true,
-        options: anatomyTerms,
+        options: ['Nucleotide', 'Chromosome', 'Amino acid', 'Organelle'],
         answerIndex: 0,
         hint: 'It is the single repeating building block of DNA.',
         explanation: 'A nucleotide (sugar + phosphate + base) is the basic building block of DNA.',
@@ -87,45 +79,46 @@ export const SESSIONS: SessionMeta[] = [
     topicTag: 'Cell → Gene',
     accent: '#2FA8FF',
     summary:
-      'Review DNA, solve five picture cards and build the Ladder of Life. Explain how genetic information passes from parents to offspring.',
-    stepLabels: ['Review', 'Cards', 'Ladder', 'Reflect'],
+      'Zoom through a 3D cell from organelles to gene, then arrange and label all five levels.',
+    stepLabels: ['Explore', 'Activity', 'Check'],
     thinkPrompt: 'How do genes on chromosomes help explain why children resemble their parents?',
     quiz: [
       {
-        prompt: 'A segment of DNA that carries instructions for a trait.',
-        answerIndex: 1,
+        prompt: 'Which level is a segment of DNA that carries instructions for a trait?',
+        options: ['Gene', 'Organelle', 'Cell membrane', 'Cytoplasm'],
+        answerIndex: 0,
         hint: 'Look for one section of the DNA molecule.',
         explanation: 'A gene can provide instructions for a protein that affects a trait.',
       },
       {
-        prompt: 'A thread-like structure that packages DNA and holds many genes.',
-        answerIndex: 3,
+        prompt: 'Which thread-like structure packages tightly coiled DNA and holds many genes?',
+        options: ['Chromosome', 'Mitochondrion', 'Ribosome', 'Vesicle'],
+        answerIndex: 0,
         hint: 'Humans typically have 23 pairs of these in a body cell.',
         explanation: 'A chromosome is made of DNA and proteins and contains many genes.',
       },
       {
-        prompt: 'The part of a cell that holds its chromosomes.',
-        answerIndex: 4,
+        prompt: 'Which part of an animal or plant cell protects and holds its chromosomes?',
+        options: ['Nucleus', 'Golgi body', 'Cell wall', 'Chloroplast'],
+        answerIndex: 0,
         hint: 'This compartment has a protective envelope.',
         explanation: 'The nucleus protects the chromosomes in plant and animal cells.',
       },
       {
-        prompt: 'The molecule that stores genetic information in the order of its bases.',
+        prompt: 'Which double-helix molecule stores genetic information in the order of its bases?',
+        options: ['DNA', 'Starch', 'Glucose', 'Water'],
         answerIndex: 0,
         hint: 'Its two strands form a double helix.',
         explanation: 'DNA stores information in the sequence of its four bases.',
       },
       {
-        prompt: 'The basic unit of life.',
-        answerIndex: 2,
+        prompt: 'Which level is the basic living unit that encloses the nucleus and other organelles?',
+        options: ['Cell', 'Codon', 'Base pair', 'Histone'],
+        answerIndex: 0,
         hint: 'In the model, it surrounds all the other levels.',
         explanation: 'A cell is the smallest living unit of an organism.',
       },
-    ].map((question) => ({
-      ...question,
-      matching: true,
-      options: ['DNA', 'Gene', 'Cell', 'Chromosome', 'Nucleus'],
-    })),
+    ],
   },
   {
     id: 3,
@@ -134,8 +127,8 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Explain how chromosomes, DNA and genes contribute to traits. Use a codon chart to translate mRNA.',
     topicTag: 'Transcription & Codons',
     accent: '#FFD23F',
-    summary: 'Trace a gene to a trait, translate three codons and compare results after changing one DNA base.',
-    stepLabels: ['Review', 'Predict', 'Lab', 'Model'],
+    summary: 'Explore transcription and translation, build the gene-to-trait pathway, and check your understanding.',
+    stepLabels: ['Explore', 'Activity', 'Check'],
     thinkPrompt: 'Share one insight about how a gene can influence a trait through a protein.',
     quiz: [
       {
@@ -182,9 +175,9 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Explain how DNA replication passes genetic instructions for traits to new cells.',
     topicTag: 'Unzip · Build · Seal',
     accent: '#22C58B',
-    summary: 'Unzip one DNA molecule, build both strands and seal the fragments. See how new cells receive the same instructions.',
-    stepLabels: ['Poll', 'Predict', 'Lab', 'Apply'],
-    thinkPrompt: 'Revisit your first vote. Does every change in DNA change a trait?',
+    summary: 'Unzip DNA, build matching strands, and seal fragments, then apply how replication passes traits on.',
+    stepLabels: ['Explore', 'Activity', 'Check'],
+    thinkPrompt: 'How does accurate DNA replication pass genetic instructions to new cells?',
     quiz: [
       {
         prompt: 'What base pairs with thymine (T) in DNA?',
@@ -252,8 +245,8 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Differentiate substitution, insertion, and deletion by modeling changes on a short DNA sequence.',
     topicTag: 'Point Mutations',
     accent: '#FF4FA3',
-    summary: 'Spot word changes, build three copies of A T C G G A and compare how each edit changes the sequence.',
-    stepLabels: ['Review', 'Words', 'Lab', 'Apply'],
+    summary: 'Explore point mutations on A T C G G A, identify sequence edits, and check your understanding.',
+    stepLabels: ['Explore', 'Activity', 'Check'],
     thinkPrompt: 'Which changes affected the number of bases? Explain why even a single change can matter.',
     quiz: [
       {
@@ -265,14 +258,14 @@ export const SESSIONS: SessionMeta[] = [
       },
       {
         prompt: 'A T C G G A changes to A T G G G A. What type of mutation is this?',
-        options: ['Insertion', 'Deletion', 'Substitution', 'Replication'],
+        options: ['Insertion', 'Deletion', 'Substitution', 'Transcription'],
         answerIndex: 2,
         hint: 'One letter was swapped, and the total stayed 6 bases.',
         explanation: 'Swapping one base for another without changing base count is a substitution.',
       },
       {
         prompt: 'A T C G G A changes to A T C A G G A. What type of mutation is this?',
-        options: ['Insertion', 'Deletion', 'Substitution', 'Replication'],
+        options: ['Insertion', 'Deletion', 'Substitution', 'Translation'],
         answerIndex: 0,
         hint: 'The base count increased from 6 to 7.',
         explanation: 'Adding an extra base into the sequence is an insertion.',
@@ -286,7 +279,7 @@ export const SESSIONS: SessionMeta[] = [
       },
       {
         prompt: 'Which type of point mutation does NOT change the total number of bases?',
-        options: ['Insertion', 'Substitution', 'Deletion', 'All of them'],
+        options: ['Insertion', 'Substitution', 'Deletion', 'Frameshift'],
         answerIndex: 1,
         hint: 'Swapping 1 base for 1 base keeps the length equal.',
         explanation: 'A substitution replaces one base with another. The total number of bases stays the same.',
@@ -300,8 +293,8 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Compare chromosomal segment changes and identify radiation, chemical, infectious, and copying-error causes.',
     topicTag: 'Card Sort & Mutagens',
     accent: '#2FA8FF',
-    summary: 'Copy a pattern, sort four chromosome changes and identify possible causes of mutations.',
-    stepLabels: ['Recall', 'Memory', 'Sort', 'Causes'],
+    summary: 'Sort four chromosome changes, classify mutagen causes, and check your understanding.',
+    stepLabels: ['Explore', 'Activity', 'Check'],
     thinkPrompt: 'What can you do at home or at school to protect your DNA?',
     quiz: [
       {
@@ -320,7 +313,7 @@ export const SESSIONS: SessionMeta[] = [
       },
       {
         prompt: 'A virus adds its genetic material to a cell’s DNA. What is the cause?',
-        options: ['Radiation', 'Chemical', 'Infectious agent', 'Copying error'],
+        options: ['Radiation', 'Chemical', 'Infectious agent', 'Inherited trait'],
         answerIndex: 2,
         hint: 'Which category includes viruses?',
         explanation: 'Some viruses are infectious agents that can disrupt genes.',
@@ -353,8 +346,8 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Explain how DNA changes produce beneficial traits depending on the environment using real-life cases.',
     topicTag: 'Adaptation & Wobble',
     accent: '#FFD23F',
-    summary: 'Test the claim "All mutations are harmful", compare codons and see when a trait helps.',
-    stepLabels: ['Recall', 'Claim', 'Lab', 'Cases'],
+    summary: 'Test codons in the Wobble Lab, compare real-life environments, and check your understanding.',
+    stepLabels: ['Explore', 'Activity', 'Check'],
     thinkPrompt: 'Can a mutation that helps an organism survive today become neutral or unhelpful if the environment changes?',
     quiz: [
       {
@@ -426,8 +419,8 @@ export const SESSIONS: SessionMeta[] = [
     competency: 'Model how DNA changes affect proteins and organisms, and classify effects as neutral or harmful.',
     topicTag: 'DNA → Organism Lab',
     accent: '#22C58B',
-    summary: 'Crack the 3-clue mystery, run the live 4-gene organism lab (HBB, CFTR, TP53, MC1R), and earn all badges.',
-    stepLabels: ['Recall', 'Mystery', 'Lab', 'Classify'],
+    summary: 'Explore the 4-gene organism simulator, classify harmful vs. neutral effects, and earn all badges.',
+    stepLabels: ['Explore', 'Activity', 'Check'],
     thinkPrompt: 'What evidence tells you whether a mutation is harmful or neutral in its environment?',
     quiz: [
       {

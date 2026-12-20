@@ -60,93 +60,72 @@
   width: 100%;
   height: 6px;
 }
-.s6-pattern,
-.s6-palette,
-.s6-grid,
-.s6-actions,
+
+.chromosome .org-progress button:is([aria-current], [data-done='true']) {
+  border-color: transparent;
+  box-shadow: none;
+}
 .s6-deck,
-.s6-bands {
+.s6-grid {
   display: grid;
-  gap: 8px;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.s6-deck {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(100px, 1.6fr);
+}
+.s6-deck:not(:has(.s6-switch)) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.s6-pattern {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.s6-pattern span,
-.s6-palette button,
-.s6-grid button,
-.s6-quiet,
-.s6-deck button {
+.s6-deck button,
+.s6-grid button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  border-radius: var(--radius-control);
-  font-size: 14px;
+  gap: 3px;
   font-weight: 750;
-}
-.s6-pattern span {
-  background: #253654;
-  height: clamp(40px, 12vw, 68px);
-  color: #c1cff2;
-}
-.s6-pattern span[data-mismatch='true'] {
-  outline: 2px solid #ff98b5;
-  background: #512846;
-}
-.s6-pattern svg,
-.s6-palette svg {
-  width: 60%;
-  height: 65%;
-  max-height: 38px;
-}
-.s6-palette button {
-  flex-direction: column;
-  background: #1d2e50;
-  color: white;
-  height: 74px;
-}
-.s6-actions {
-  grid-template-columns: 1fr 2fr;
-}
-.s6-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.s6-grid button,
-.s6-quiet,
-.s6-deck button {
+  line-height: 1.2;
+  min-height: 42px;
+  font-size: 14px;
+  border-radius: var(--radius-control);
   background: #faf9ff;
   color: #443678;
   border: 1px solid #cfc8ed;
-  box-shadow: 0 1px 2px #241c470a;
 }
 .s6-grid button {
   flex-direction: column;
-  padding: 10px 4px;
-  line-height: 1.2;
+  padding: 7px 3px;
 }
 .s6-grid small {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 550;
-  color: #635987;
+  color: #514675;
 }
-.s6-deck button {
+.s6-deck .s6-switch {
+  background: #efeaff;
+  color: #5034ab;
   font-size: 13px;
+}
+@media (hover: hover) {
+  .s6-grid button:hover,
+  .s6-deck button:hover {
+    background: #efeaff;
+  }
+}
+.s6-deck button[data-sorted='true'] {
+  background: #def9ee;
+  color: #08644b;
+  border-color: transparent;
 }
 .s6-deck button[aria-pressed='true'] {
-  background: #573bb6;
-  border-color: #573bb6;
-  color: white;
+  background: #ffd23f;
+  border-color: transparent;
+  color: #241c47;
 }
 .s6-grid button[data-wrong='true'] {
-  border-color: #c32b61;
   background: #fff0f5;
   color: #962451;
-}
-.s6-actions button:disabled,
-.s6-palette button:disabled {
-  opacity: 0.56;
+  border-color: #c32b61;
 }
 .s6-label {
   display: flex;
@@ -156,135 +135,133 @@
 }
 .s6-label span {
   font-size: 12px;
-  color: #b7caec;
+  color: #d6e0ff;
 }
-.s6-bands {
-  gap: 4px;
-}
-.s6-bands span {
-  display: grid;
-  place-content: center;
-  line-height: 1.1;
-  text-align: center;
-  font-weight: 800;
-  color: #17203d;
-  border-radius: var(--radius-control);
-  min-height: 46px;
-  font-size: 17px;
-}
-.s6-bands span:first-child {
-  border-radius: 8px 4px 4px 8px;
-}
-.s6-bands span:last-child {
-  border-radius: 4px 8px 8px 4px;
-}
-.s6-bands span[data-changed='true'] {
-  outline: 2px solid white;
-  outline-offset: 0;
-}
-.s6-bands span[data-empty='true'] {
-  border: 2px dashed #b7caec;
-  outline: none;
-}
-.s6-score {
+.chromosome .lesson-panel p.s6-score {
   text-align: center;
   font-weight: 600;
+  font-size: 12px;
 }
-@media (hover: hover) {
-  .s6-grid button:hover,
-  .s6-quiet:hover,
-  .s6-deck button:hover {
-    border-color: #6748bf;
-  }
-  .s6-palette button:hover {
-    background: #334c76;
-  }
+.s6-board.chromosome-view {
+  padding: 12px;
+  gap: 8px;
+  background: radial-gradient(ellipse at top right, #313b70, #111e39 78%);
 }
-@media (max-width: 639px) {
-  .chromosome .org-sheet {
-    gap: 10px;
+.chromosome-model {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 122px;
+  margin: auto;
+}
+.chromosome-view > div + div {
+  border-top: 1px solid #ffffff30;
+  padding-top: 8px;
+}
+.chromosome-view label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: #dfe9ff;
+}
+.chromosome-view input[type='range'] {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+  accent-color: #ffcf52;
+  height: 28px;
+}
+
+.picture-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.picture-grid svg {
+  width: 100%;
+  border-radius: 10px;
+  background: #293960;
+}
+
+@media (width < 40rem), (orientation: landscape) and (height <= 540px) {
+  main .chromosome .lesson-panel {
+    padding: clamp(9px, 3vw, 12px);
+    gap: 8px;
   }
-  .chromosome .s6-deck button,
-  .chromosome .s6-quiet {
-    min-height: 36px;
+  main .chromosome .lesson-heading h2 {
+    font-size: 16px;
   }
-  .s6-deck {
+  main .chromosome .lesson-heading > span {
+    font-size: 12px;
+  }
+  main .chromosome .lesson-caption p,
+  .chromosome .discussion,
+  main .chromosome .lesson-panel h3,
+  .chromosome label {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  main .chromosome .lesson-check progress + .lesson-caption p {
+    font-size: 14px;
+  }
+  main .chromosome .lesson-caption {
+    padding: 8px 9px;
     gap: 5px;
   }
-  .s6-deck button {
+  .s6-deck {
+    gap: 4px;
+  }
+  main .chromosome .s6-deck button {
+    min-height: 38px;
     font-size: 12px;
+    padding-inline: 0;
   }
   .s6-grid button {
     font-size: 13px;
+    padding: 6px 2px;
+    gap: 2px;
   }
-  .s6-grid small {
+  .s6-board.chromosome-view,
+  .s6-board.picture-clues {
+    padding: 9px;
+    gap: 6px;
     font-size: 12px;
   }
-  .s6-board {
-    padding: 11px;
+  main .chromosome .lesson-choices.single button {
+    min-height: 42px;
+    font-size: 13px;
   }
-  .chromosome .lesson-panel p.s6-score {
+  main .chromosome .lesson-choices.single b {
+    width: 24px;
+    height: 24px;
     font-size: 12px;
+  }
+  main .chromosome .lesson-next {
+    min-height: 42px;
+    font-size: 14px;
   }
 }
 @media (max-width: 639px) and (max-height: 690px) {
   .anatomy.chromosome,
-  .chromosome .lesson-panel {
+  main .chromosome .lesson-panel {
     gap: 6px;
   }
-  .chromosome .lesson-panel {
-    padding: 9px;
-  }
-  .chromosome .lesson-heading h2 {
-    font-size: 17px;
-  }
   .chromosome .org-progress button {
-    min-height: 32px;
+    min-height: 34px;
     padding-block: 3px;
   }
   .chromosome .org-progress button > :is(svg, b) {
     display: none;
   }
-  .chromosome .lesson-caption {
-    padding: 6px 9px;
-    gap: 4px;
-  }
-  .chromosome .lesson-caption p {
-    font-size: 13px;
-    line-height: 1.32;
-  }
-  .s6-board {
-    padding: 8px;
-    gap: 7px;
-  }
-  .s6-label {
-    margin-bottom: 4px;
-    font-size: 12px;
-  }
-  .s6-bands span {
-    min-height: 34px;
-    font-size: 14px;
-  }
-  .s6-picture {
-    height: 94px;
-  }
-  .s6-grid {
-    gap: 5px;
-  }
-  .s6-grid button {
-    padding: 5px 1px;
-    gap: 1px;
-  }
-  .chromosome .s6-deck button {
-    min-height: 32px;
-  }
-  .s6-deck button {
-    font-size: 11px;
-  }
-  .s6-palette button {
-    height: 62px;
-  }
-  .s6-board p {
-    font-size: 11px;
+}
+
+main .chromosome .lesson-choices.single button:is([data-result='correct'], [data-result='wrong']) {
+  border-color: transparent;
+  box-shadow: none;
+}
+@media (width < 40rem) {
+  .chromosome .chromosome-view .chromosome-model {
+    max-height: clamp(64px, 20vw, 95px);
   }
 }
